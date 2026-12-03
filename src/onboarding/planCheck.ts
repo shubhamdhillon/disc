@@ -8,7 +8,8 @@ import { floorCalories, maintenance } from './plan'
    The app checks numbers. It does not rewrite anyone's diet.
    Starting points from published guidance, not medical advice. */
 
-export type Verdict = 'ok' | 'look' | 'stop'
+/** note is information only, never a problem to fix. */
+export type Verdict = 'ok' | 'look' | 'stop' | 'note'
 /** fix is the one thing the app may change when a plan misses: the daily calorie target. It never rewrites meals. */
 export interface Check { key: string; verdict: Verdict; title: string; detail: string; fix?: number }
 
@@ -61,6 +62,12 @@ function fixLine(a: Answers, pace: Pace): { text: string; calories: number } {
   }
 }
 
+/** People who have lifted before and carry fat to lose rebuild muscle even in a deficit (Barakat 2020).
+    Waist at half the height or more is the "fat to lose" line NICE uses. */
+function returning(a: Answers): boolean {
+  return a.experience !== undefined && a.experience !== 'new' && a.waist / a.height >= 0.5
+}
+
 /** Which pace this plan works out to for this person. Null when it's off both ends. */
 export function paceOf(percentAWeek: number): Pace | null {
   if (percentAWeek < 0.375 || percentAWeek > 1.1) return null
@@ -72,8 +79,9 @@ export function checkPlan(answers: Answers, plan: PlanDetail, daily?: { calories
   const a = withPlanTraining(answers, plan)
   const out: Check[] = []
   const meals = plan.meals
+  // The confirm screen starts at the middle of the plan's range. Any change there is theirs and wins.
   const read = (r: Range | null | undefined, typed?: number): Range | null | undefined =>
-    typed !== undefined && (!r || typed < r[0] || typed > r[1]) ? [typed, typed] : r
+    typed !== undefined && (!r || typed !== Math.round(mid(r))) ? [typed, typed] : r
   const calories = read(plan.caloriesRange ?? mealTotal(meals, 'calories'), daily?.calories)
   const protein = read(plan.proteinRange ?? mealTotal(meals, 'protein'), daily?.protein)
 
@@ -81,9 +89,11 @@ export function checkPlan(answers: Answers, plan: PlanDetail, daily?: { calories
   const added = mealTotal(meals, 'calories')
   if (plan.caloriesRange && added) {
     const off = Math.abs(mid(added) - mid(plan.caloriesRange)) / mid(plan.caloriesRange)
+    const changed = daily && calories && calories[0] === calories[1] && calories[0] !== Math.round(mid(plan.caloriesRange))
+      ? ` You changed it to ${fmt(calories[0])}, so we're going by your number.` : ''
     out.push(off <= SUMS_SLACK
-      ? { key: 'sums', verdict: 'ok', title: 'The meals add up', detail: `Your meals come to about ${fmt(mid(added))}, which matches the total on the plan.` }
-      : { key: 'sums', verdict: 'look', title: "The meals don't add up", detail: `The plan says ${fmt(mid(plan.caloriesRange))} a day, but its meals come to about ${fmt(mid(added))}. We'll go by the meals.` })
+      ? { key: 'sums', verdict: 'ok', title: 'The meals add up', detail: `Your meals come to about ${fmt(mid(added))}, which matches the total on the plan.${changed}` }
+      : { key: 'sums', verdict: 'look', title: "The meals don't add up", detail: `The plan says ${fmt(mid(plan.caloriesRange))} a day, but its meals come to about ${fmt(mid(added))}.${changed || " We'll go by the meals."}` })
   }
 
   if (calories) {
@@ -115,7 +125,8 @@ export function checkPlan(answers: Answers, plan: PlanDetail, daily?: { calories
     } else if (a.goal === 'recomp') {
       if (loss <= 0) out.push({ key: 'pace-miss', verdict: 'look', title: 'No fat will come off', detail: `You burn about ${fmt(burn)} a day and the plan gives you ${fmt(cal)}. For losing fat while you build, it needs to sit a little under. ${fixLine(a, 'easy').text}`, fix: fixLine(a, 'easy').calories })
       else if (percent > 1.1) out.push({ key: 'pace', verdict: 'stop', title: 'Too hard to build on', detail: `About ${range}. On a cut this deep the body holds on to muscle at best. It won't add any. ${fixLine(a, 'easy').text}`, fix: fixLine(a, 'easy').calories })
-      else if (percent > 0.5) out.push({ key: 'pace', verdict: 'look', title: 'This is a fat-loss plan', detail: `About ${range}. Fat will come off well. Muscle will come slower than on a smaller cut.` })
+      else if (percent > 0.5 && returning(a)) out.push({ key: 'pace', verdict: 'ok', title: 'Right for you: fat first, muscle comes back', detail: `You burn about ${fmt(burn)} a day and the plan gives you ${fmt(cal)}, about ${range}. You've trained before and have fat to lose, so muscle tends to come back even while you eat under what you burn.` })
+      else if (percent > 0.5) out.push({ key: 'pace', verdict: 'look', title: 'This is a fat-loss plan', detail: `You burn about ${fmt(burn)} a day and the plan gives you ${fmt(cal)}, about ${range}. Fat will come off well. Muscle will come slower than on a smaller cut. ${fixLine(a, 'easy').text}`, fix: fixLine(a, 'easy').calories })
       else out.push({ key: 'pace', verdict: 'ok', title: 'A small cut, right for building', detail: `You burn about ${fmt(burn)} a day and the plan gives you ${fmt(cal)}. Fat goes slowly while the training builds.` })
     } else if (a.goal === 'muscle') {
       out.push(cal >= burn
@@ -151,7 +162,7 @@ export function checkPlan(answers: Answers, plan: PlanDetail, daily?: { calories
   if (soft.length) {
     const share = added ? Math.round((soft.reduce((n, m) => n + (m.calories ? mid(m.calories) : 0), 0) / mid(added)) * 100) : 0
     out.push({
-      key: 'soft', verdict: 'look',
+      key: 'soft', verdict: 'note',
       title: `${soft.map(m => m.name.replace(/\s*\(.*\)$/, '')).join(' and ')} ${soft.length === 1 ? 'is a rough number' : 'are rough numbers'}`,
       detail: `Nobody knows the exact count there.${share ? ` That's about ${share} percent of your day.` : ''} We'll treat it as a guess, not a fact.`,
     })

@@ -2,7 +2,7 @@ import type { Check } from '../onboarding/planCheck'
 
 /* What the app found when it checked the plan. One row per check.
    When a plan misses, the only thing offered is a daily calorie number. */
-const MARK = { ok: '✓', look: '!', stop: '×' }
+const MARK = { ok: '✓', look: '!', stop: '×', note: 'i' }
 
 export default function PlanCheck({ checks, calories, onUse }: { checks: Check[]; calories: number; onUse: (calories: number) => void }) {
   return (
