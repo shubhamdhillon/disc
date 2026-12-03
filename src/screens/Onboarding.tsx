@@ -76,7 +76,7 @@ const STEPS: Step[] = [
     body: (a, set) => (
       <input
         className="text-box" type="date" aria-label="Your date"
-        style={{ minHeight: 0, height: 64 }}
+        style={{ minHeight: 0, height: 64, colorScheme: 'dark' }}
         min={new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)}
         value={a.byDate ?? ''}
         onChange={e => set({ byDate: e.target.value || undefined })}
