@@ -3,6 +3,8 @@
   so closing the app mid-way loses nothing. Saved to the account after sign-up.
 */
 
+import type { PlanDetail } from '../lib/readPlan'
+
 export type Path = 'build' | 'own'
 export type Goal = 'lose' | 'recomp' | 'muscle' | 'steady' | 'better'
 export type Sex = 'male' | 'female' | 'unsaid'
@@ -15,6 +17,7 @@ export type Cook = 'me' | 'family' | 'tiffin' | 'order' | 'out'
 export type Diet = 'veg' | 'egg' | 'nonveg' | 'vegan'
 export type Container = 'glass' | 'small' | 'sipper' | 'big'
 export type Health = 'pregnant' | 'diabetes' | 'bp' | 'thyroid' | 'pcos' | 'kidney' | 'eating' | 'none'
+export type Pace = 'easy' | 'steady' | 'hard'
 export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'
 
 export interface Answers {
@@ -47,6 +50,8 @@ export interface Answers {
   myWaterMl?: number         // from an uploaded plan, turned into containers once we know which
   planSource?: 'upload' | 'type'
   planFound?: { summary?: string; estimated: boolean; found: string[] }
+  planDetail?: PlanDetail   // meals, rules and workout week as written on the plan
+  pace?: Pace               // how hard they want to go. Changeable any time.
   weighIn?: Weekday
 }
 
