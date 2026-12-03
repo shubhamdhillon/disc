@@ -331,19 +331,28 @@ export default function Onboarding({ onExit, onDone }: { onExit: () => void; onD
   }
   const back = () => (index === 0 ? onExit() : setIndex(index - 1))
 
-  // Progress: each section's bar fills with the steps done in it
+  // Progress: each part's bar fills with the questions done in it. The question
+  // on screen counts as half done, so the bar always shows which part you're in.
   const fill = (sec: Section) => {
     const inSec = steps.filter(s => s.section === sec)
     const done = inSec.filter(s => steps.indexOf(s) < index).length
-    return inSec.length ? (done / inSec.length) * 100 : 0
+    const here = step.section === sec ? 0.5 : 0
+    return inSec.length ? ((done + here) / inSec.length) * 100 : 0
   }
+  // How much is left, in time. About eight seconds a question, longer for the plan upload.
+  const ahead = steps.slice(index)
+  const seconds = ahead.length * 8 + (ahead.some(s => s.id === 'my-source') ? 30 : 0)
+  const left = ahead.length === 1 ? 'Last question'
+    : seconds <= 45 ? 'Under a minute left'
+    : `About ${Math.ceil(seconds / 60)} min left`
+  const part = `Part ${step.section + 1} of ${SECTIONS.length}`
 
   const help = step.help?.(answers)
   return (
     <main className="question" key={step.id}>
       <div className="question__top">
         <BackButton onClick={back} />
-        <div className="progress" aria-label={`Question ${index + 1} of ${steps.length}`}>
+        <div className="progress" role="img" aria-label={`${part}, ${SECTIONS[step.section]}. ${left}.`}>
           {([0, 1, 2, 3] as Section[]).map(s => (
             <div key={s} className="progress__segment">
               <div className="progress__fill" style={{ '--value': `${fill(s)}%` } as CSSProperties} />
@@ -351,7 +360,10 @@ export default function Onboarding({ onExit, onDone }: { onExit: () => void; onD
           ))}
         </div>
       </div>
-      <p className="question__section">{SECTIONS[step.section]}</p>
+      <p className="question__section">
+        <span>{part} <i aria-hidden="true">·</i> {SECTIONS[step.section]}</span>
+        <span className="question__left">{left}</span>
+      </p>
       <h1 className={`question__title${help ? '' : ' question__title--alone'}`}>{step.title(answers)}</h1>
       {help && <p className="question__help">{help}</p>}
       <div className="question__body">{step.body(answers, set)}</div>
