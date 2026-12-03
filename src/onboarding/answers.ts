@@ -17,6 +17,7 @@ export type Cook = 'me' | 'family' | 'tiffin' | 'order' | 'out'
 export type Diet = 'veg' | 'egg' | 'nonveg' | 'vegan'
 export type Container = 'glass' | 'small' | 'sipper' | 'big'
 export type Health = 'pregnant' | 'diabetes' | 'bp' | 'thyroid' | 'pcos' | 'kidney' | 'eating' | 'none'
+export type Experience = 'new' | 'back' | 'regular'
 export type Pace = 'easy' | 'steady' | 'hard'
 export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'
 
@@ -32,6 +33,13 @@ export interface Answers {
   workday?: Workday
   wake: number     // minutes after midnight
   sleep: number
+  workStart: number
+  workEnd: number
+  gymTime: number
+  byDate?: string  // a date they have in mind, yyyy-mm-dd
+  waist: number    // cm, always stored in cm
+  waistUnit: 'in' | 'cm'
+  experience?: Experience
   steps?: Steps
   workouts?: Workouts
   workoutTypes: WorkoutType[]
@@ -56,12 +64,18 @@ export interface Answers {
 }
 
 export const defaultAnswers: Answers = {
+  path: 'own',     // first version is for people who bring a plan
   age: 28,
   height: 170,
   heightUnit: 'cm',
   weight: 70,
   wake: 7 * 60,
   sleep: 23 * 60,
+  workStart: 10 * 60,
+  workEnd: 19 * 60,
+  gymTime: 7 * 60,
+  waist: 86,
+  waistUnit: 'in',
   workoutTypes: [],
   cooks: [],
   skips: [],
@@ -72,7 +86,7 @@ export const defaultAnswers: Answers = {
   myWater: 8,
 }
 
-const KEY = 'disc.setup.v2'  // v2: questions changed 26 Nov, old saved answers are ignored
+const KEY = 'disc.setup.v3'  // v3: journey setup, 3 Dec. Older saved answers are ignored
 
 export function loadAnswers(): { answers: Answers; step: number } {
   try {

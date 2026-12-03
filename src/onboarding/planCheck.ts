@@ -43,10 +43,10 @@ export function targetCalories(a: Answers, pace: Pace): { calories: number; floo
   return { calories: Math.round(Math.max(want, floor) / 50) * 50, floored: want < floor }
 }
 
-/** A plan with a full workout week tells us how much they train better than a guess does. */
+/** The plan's own workout week tells us how much they train. Failing that, the days they typed. */
 function withPlanTraining(a: Answers, plan: PlanDetail): Answers {
-  if (plan.workout.length !== 7) return a
-  const days = plan.workout.filter(d => !d.rest).length
+  const days = plan.workout.length === 7 ? plan.workout.filter(d => !d.rest).length : a.myWorkoutDays
+  if (days === undefined) return a
   return { ...a, workouts: days === 0 ? 'none' : days <= 2 ? 'some' : days <= 4 ? 'regular' : 'lots' }
 }
 
@@ -67,12 +67,15 @@ export function paceOf(percentAWeek: number): Pace | null {
   return percentAWeek < 0.625 ? 'easy' : percentAWeek < 0.875 ? 'steady' : 'hard'
 }
 
-export function checkPlan(answers: Answers, plan: PlanDetail): Check[] {
+/** daily is the number the person confirmed or typed. It wins over the plan's own total for pace and protein. */
+export function checkPlan(answers: Answers, plan: PlanDetail, daily?: { calories: number; protein: number }): Check[] {
   const a = withPlanTraining(answers, plan)
   const out: Check[] = []
   const meals = plan.meals
-  const calories = plan.caloriesRange ?? mealTotal(meals, 'calories')
-  const protein = plan.proteinRange ?? mealTotal(meals, 'protein')
+  const read = (r: Range | null | undefined, typed?: number): Range | null | undefined =>
+    typed !== undefined && (!r || typed < r[0] || typed > r[1]) ? [typed, typed] : r
+  const calories = read(plan.caloriesRange ?? mealTotal(meals, 'calories'), daily?.calories)
+  const protein = read(plan.proteinRange ?? mealTotal(meals, 'protein'), daily?.protein)
 
   // 1. Does the plan agree with itself?
   const added = mealTotal(meals, 'calories')
@@ -135,8 +138,8 @@ export function checkPlan(answers: Answers, plan: PlanDetail): Check[] {
   }
 
   // 5. Is there training behind the goal?
-  if (plan.workout.length) {
-    const days = plan.workout.filter(d => !d.rest).length
+  if (plan.workout.length || a.myWorkoutDays !== undefined) {
+    const days = plan.workout.length ? plan.workout.filter(d => !d.rest).length : a.myWorkoutDays!
     const need = a.goal === 'recomp' || a.goal === 'muscle' ? 3 : 2
     out.push(days >= need
       ? { key: 'train', verdict: 'ok', title: `${days} training days`, detail: days >= 6 ? 'Plenty. Watch that the one rest day is a real one.' : 'Enough to hold muscle while the food does its part.' }
