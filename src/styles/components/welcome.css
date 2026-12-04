@@ -41,10 +41,10 @@
   .welcome__thing--flag { --idle: welcome-wave; --idle-ms: 1.5s; }
   .welcome__thing--flag .welcome__float { transform-origin: 28% 100%; animation-timing-function: ease-in-out; animation-direction: alternate; }
 
-  /* One small line that says what the app is, then one big line that says what to do */
-  .welcome__eyebrow { text-align: center; font-size: 15px; font-weight: var(--weight-bold); color: var(--text-muted); }
+  /* One big line that says what to do, then one small line that says what the app is */
+  .welcome__sub { margin-bottom: 28px; text-align: center; font-size: 16px; font-weight: var(--weight-bold); color: var(--text-muted); }
   .welcome__title {
-    margin: 8px auto 28px;
+    margin: 0 auto 10px;
     max-width: 330px;
     text-wrap: balance;
     font-weight: var(--weight-black);
