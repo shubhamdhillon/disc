@@ -5,7 +5,7 @@ import Welcome from './screens/Welcome'
 import Install from './screens/Install'
 import Onboarding from './screens/Onboarding'
 import PlanReveal from './screens/PlanReveal'
-import Email from './screens/Email'
+import Email, { AFTER_GOOGLE } from './screens/Email'
 import Code from './screens/Code'
 import SignedIn from './screens/SignedIn'
 import { canPromptInstall, isDesktop, isInstalled, promptInstall } from './lib/device'
@@ -37,9 +37,19 @@ export default function App() {
   const [saveError, setSaveError] = useState('')
 
   useEffect(() => {
-    supabase?.auth.getSession().then(({ data }) => {
-      if (data.session?.user.email) setSignedInAs(data.session.user.email)
+    // getSession waits for a Google return (the session arrives in the page address) to be read first
+    supabase?.auth.getSession().then(async ({ data }) => {
+      const after = localStorage.getItem(AFTER_GOOGLE)
+      localStorage.removeItem(AFTER_GOOGLE)
+      const signedIn = data.session?.user.email
+      if (!signedIn) return
+      setSignedInAs(signedIn)
+      if (after) {
+        if (after === 'save') await savePlanFor(loadAnswers().answers)
+        setScreen('in')
+      }
     })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Read through a ref so the splash timer isn't restarted when the session loads
@@ -64,7 +74,8 @@ export default function App() {
     setScreen('email')
   }
 
-  async function savePlan() {
+  async function savePlan() { await savePlanFor(answers) }
+  async function savePlanFor(answers: Answers) {
     if (!supabase) return
     const plan = buildPlan(answers)
     const { error } = await supabase.auth.updateUser({

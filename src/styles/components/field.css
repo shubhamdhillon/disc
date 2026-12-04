@@ -40,4 +40,15 @@
   .button:disabled:active { transform: none; }
 
   .text-link { padding: 0; color: var(--label); font-weight: var(--weight-heavy); white-space: nowrap; }
+
+  /* Sign-in choice: Google first, email as a quiet link under it */
+  .account-choice { display: flex; flex-direction: column; align-items: stretch; gap: 18px; }
+  .account-choice__alt { align-self: center; font-size: var(--size-15); }
+  .button--google {
+    --button-bg: #FFFFFF;
+    --button-text: #1F1F1F;
+    --button-edge: transparent;
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+  }
+  .button--google__mark { width: 20px; height: 20px; flex: none; }
 }
