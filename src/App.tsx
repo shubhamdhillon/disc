@@ -11,7 +11,7 @@ import SignedIn from './screens/SignedIn'
 import { canPromptInstall, isDesktop, isInstalled, promptInstall } from './lib/device'
 import DesktopFrame from './components/DesktopFrame'
 import { supabase } from './lib/supabase'
-import { clearAnswers, loadAnswers, saveAnswers, type Answers } from './onboarding/answers'
+import { clearAnswers, loadAnswers,  type Answers } from './onboarding/answers'
 import { buildPlan } from './onboarding/plan'
 
 /*
@@ -29,6 +29,7 @@ type Mode = 'save' | 'signin'
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('splash')
+  const [editing, setEditing] = useState<string | null>(null)   // one setup screen opened from the summary's Edit
   const [mode, setMode] = useState<Mode>('signin')
   const [answers, setAnswers] = useState<Answers>(() => loadAnswers().answers)
   const [email, setEmail] = useState('')
@@ -93,10 +94,11 @@ export default function App() {
       {screen === 'welcome' && <Welcome onStart={start} onSignIn={signIn} />}
       {screen === 'install' && <Install onBack={() => setScreen('welcome')} />}
       {screen === 'setup' && (
-        <Onboarding onExit={() => setScreen('welcome')} onDone={a => { setAnswers(a); setScreen('plan') }} />
+        <Onboarding key={editing ?? 'all'} only={editing ?? undefined} onExit={() => setScreen('welcome')} onDone={a => { setAnswers(prev => ({ ...a, container: prev.container ?? a.container })); setEditing(null); setScreen('plan') }} />
       )}
       {screen === 'plan' && (
-        <PlanReveal answers={answers} onBack={() => setScreen('setup')} onEdit={() => { saveAnswers(answers, 0); setScreen('setup') }} onSave={onSave} />
+        <PlanReveal answers={answers} onBack={() => setScreen('setup')} onEdit={() => { setEditing('plan-result'); setScreen('setup') }} onSave={onSave}
+          onChange={p => setAnswers(a => ({ ...a, ...p }))} />
       )}
       {screen === 'email' && (
         <Email initial={email} mode={mode}

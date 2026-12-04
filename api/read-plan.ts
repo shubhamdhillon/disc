@@ -33,6 +33,8 @@ MEALS, one entry per meal, in the order written
 - options: swaps or optional add-ons the plan allows for this meal.
 - restDay: what changes for this meal on rest days, only if the plan says so.
 
+Supplements or drinks with no calories (creatine, black coffee, BCAA in water) are not meals. Put them under rules.
+
 RULES: every limit or instruction written on the plan that is not a meal, e.g. "7 eggs max", "zero sugary chai". One short line each, as written.
 
 WORKOUT: one entry per day of the week the plan mentions. day is mon to sun. focus is what is trained, as written. rest is true for off days.

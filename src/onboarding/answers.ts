@@ -112,9 +112,9 @@ export function clearAnswers(): void {
 export const containerMl: Record<Container, number> = { glass: 250, small: 500, sipper: 750, big: 1000 }
 export const containerName: Record<Container, [string, string]> = {
   glass: ['glass', 'glasses'],
-  small: ['small bottle', 'small bottles'],
-  sipper: ['sipper', 'sippers'],
-  big: ['big bottle', 'big bottles'],
+  small: ['bottle', 'bottles'],
+  sipper: ['bottle', 'bottles'],
+  big: ['bottle', 'bottles'],
 }
 
 /** BMI from kg and cm. Used only for safety limits, never shown as a judgement. */

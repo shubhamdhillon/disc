@@ -105,13 +105,19 @@ const STEPS: Step[] = [
     title: () => 'Got a date in mind?',
     ready: a => !!a.byDate,
     body: (a, set) => (
-      <input
-        className="text-box" type="date" aria-label="Your date"
-        style={{ minHeight: 0, height: 64, colorScheme: 'dark' }}
-        min={new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)}
-        value={a.byDate ?? ''}
-        onChange={e => set({ byDate: e.target.value || undefined })}
-      />
+      // iPhones draw an empty date box as a blank bar, so we draw our own and lay the real one invisibly on top
+      <label className="date-pick">
+        <span className={a.byDate ? '' : 'date-pick__empty'}>
+          {a.byDate ? new Date(`${a.byDate}T00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Pick a date'}
+        </span>
+        <I name="calendar-check" />
+        <input
+          type="date" aria-label="Your date"
+          min={new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)}
+          value={a.byDate ?? ''}
+          onChange={e => set({ byDate: e.target.value || undefined })}
+        />
+      </label>
     ),
   },
   // ── Your day ─────────────────────────────────────────
@@ -330,23 +336,29 @@ const STEPS: Step[] = [
   },
 ]
 
-export default function Onboarding({ onExit, onDone }: { onExit: () => void; onDone: (a: Answers) => void }) {
+/** `only` opens a single screen to change one thing, then hands back. Used by Edit on the summary. */
+export default function Onboarding({ onExit, onDone, only }: { onExit: () => void; onDone: (a: Answers) => void; only?: string }) {
   const saved = useMemo(loadAnswers, [])
   const [answers, setAnswers] = useState<Answers>(saved.answers)
   const steps = useMemo(() => STEPS.filter(s => !s.when || s.when(answers)), [answers])
-  const [index, setIndex] = useState(Math.min(saved.step, steps.length - 1))
+  const [index, setIndex] = useState(() => {
+    const at = only ? steps.findIndex(s => s.id === only) : -1
+    return at >= 0 ? at : Math.min(saved.step, steps.length - 1)
+  })
   const step = steps[Math.min(index, steps.length - 1)]
 
-  useEffect(() => { saveAnswers(answers, index) }, [answers, index])
+  useEffect(() => { saveAnswers(answers, only ? saved.step : index) }, [answers, index, only, saved.step])
 
   const set = (p: Partial<Answers>) => setAnswers(a => ({ ...a, ...p }))
   const next = () => {
     const a = answers
-    if (index + 1 < steps.length) setIndex(index + 1)
+    if (only) onDone(a)
+    else if (index + 1 < steps.length) setIndex(index + 1)
     else onDone(a)
   }
   // Going back skips screens that run by themselves, such as the plan being read
   const back = () => {
+    if (only) return onDone(answers)
     let i = index - 1
     while (i >= 0 && steps[i].auto) i--
     if (i < 0) onExit(); else setIndex(i)
@@ -383,7 +395,7 @@ export default function Onboarding({ onExit, onDone }: { onExit: () => void; onD
       <div className={`question__body${bare ? ' question__body--result' : ''}`}>{step.body(answers, set, { next, back })}</div>
       {!step.auto && (
         <div className="question__footer">
-          <button className="button" disabled={!step.ready(answers)} onClick={next}>Continue</button>
+          <button className="button" disabled={!step.ready(answers)} onClick={next}>{only ? 'Done' : 'Continue'}</button>
           {step.optional && <button className="text-button" onClick={next}>Skip for now</button>}
         </div>
       )}

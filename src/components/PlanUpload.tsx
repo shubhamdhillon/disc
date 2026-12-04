@@ -84,10 +84,14 @@ export function PlanReading({ a, set, go }: { a: Answers; set: Set; go: Go }) {
         return
       }
       pendingPlan.set([])
+      // Something with no calories (creatine, black coffee) is a rule to follow, not a meal to tick
+      const isMeal = (m: (typeof r.meals)[number]) => !(m.calories && m.calories[1] === 0)
+      const meals = r.meals.filter(isMeal)
+      const rules = [...r.rules, ...r.meals.filter(m => !isMeal(m)).map(m => m.items[0] ?? m.name).filter(Boolean)]
       set({
         planSource: 'upload', planPicked: 0,
         planFound: { summary: r.summary, estimated: r.estimated, found: [] },
-        planDetail: { caloriesRange: r.caloriesRange, proteinRange: r.proteinRange, meals: r.meals, rules: r.rules, workout: r.workout },
+        planDetail: { caloriesRange: r.caloriesRange, proteinRange: r.proteinRange, meals, rules, workout: r.workout },
         myNumbersSet: !!(r.calories || r.protein),
         ...(r.calories ? { myCalories: r.calories } : {}),
         ...(r.protein ? { myProtein: r.protein } : {}),

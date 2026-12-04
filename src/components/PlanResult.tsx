@@ -67,13 +67,13 @@ export default function PlanResult({ a, set }: { a: Answers; set: Set }) {
           <ul className="plan-rows">
             {plan.meals.map((m, i) => (
               <li key={i}>
-                <button type="button" className="plan-row" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>
-                  <span className="plan-row__name">{short(m.name)}{(m.soft || m.estimated) && <i>rough</i>}</span>
+                <button type="button" className="meal-row" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>
+                  <span className="meal-row__name">{short(m.name)}{(m.soft || m.estimated) && <i>rough</i>}</span>
                   {editing === 'meals'
-                    ? <span className="plan-row__remove" role="button" aria-label={`Remove ${short(m.name)}`} onClick={e => { e.stopPropagation(); save({ meals: plan.meals.filter((_, j) => j !== i) }) }}>×</span>
-                    : <span className="plan-row__num">{mid(m.calories) ? `${mid(m.calories)} cal` : ''}</span>}
+                    ? <span className="meal-row__remove" role="button" aria-label={`Remove ${short(m.name)}`} onClick={e => { e.stopPropagation(); save({ meals: plan.meals.filter((_, j) => j !== i) }) }}>×</span>
+                    : <span className="meal-row__num">{mid(m.calories) ? `${mid(m.calories)} cal` : ''}</span>}
                 </button>
-                {open === i && m.items.length > 0 && <p className="plan-row__items">{m.items.join(' · ')}</p>}
+                {open === i && m.items.length > 0 && <p className="meal-row__items">{m.items.join(' · ')}</p>}
               </li>
             ))}
           </ul>

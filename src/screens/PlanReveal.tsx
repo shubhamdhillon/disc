@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import BackButton from '../components/BackButton'
 import { I, type IconName } from '../components/icons'
-import type { Answers } from '../onboarding/answers'
+import type { Answers, Container } from '../onboarding/answers'
 import { buildPlan, type PlanLine } from '../onboarding/plan'
 
 /* The end of setup. One big number leads; the rest is a flat list split into
@@ -18,8 +18,9 @@ function titleFor(a: Answers): string {
   return kind ? `Built around ${day} and ${kind}` : `Built around ${day}`
 }
 
-export default function PlanReveal({ answers, onBack, onEdit, onSave }: {
+export default function PlanReveal({ answers, onBack, onEdit, onSave, onChange }: {
   answers: Answers
+  onChange: (p: Partial<Answers>) => void
   onBack: () => void
   onEdit: () => void
   onSave: () => void
@@ -57,7 +58,8 @@ export default function PlanReveal({ answers, onBack, onEdit, onSave }: {
           <p className="plan-group">{g === 'day' ? 'Each day' : 'Each week'}</p>
           <ul className="plan-list">
             {plan.lines.filter(l => l.group === g).map((l, i) => (
-              <Row key={l.key} line={l} open={open === l.key} onToggle={() => toggle(l.key)} delay={(gi * 3 + i) * 80 + 300} />
+              <Row key={l.key} line={l} open={open === l.key} onToggle={() => toggle(l.key)} delay={(gi * 3 + i) * 80 + 300}
+                container={l.key === 'water' ? (answers.container ?? 'glass') : undefined} onContainer={c => onChange({ container: c })} />
             ))}
           </ul>
         </section>
@@ -73,7 +75,9 @@ export default function PlanReveal({ answers, onBack, onEdit, onSave }: {
   )
 }
 
-function Row({ line, open, onToggle, delay }: { line: PlanLine; open: boolean; onToggle: () => void; delay: number }) {
+const SIZES: [Container, string][] = [['glass', 'Glass'], ['small', '500 ml'], ['sipper', '750 ml'], ['big', '1 litre']]
+
+function Row({ line, open, onToggle, delay, container, onContainer }: { line: PlanLine; open: boolean; onToggle: () => void; delay: number; container?: Container; onContainer?: (c: Container) => void }) {
   const icon: IconName = line.key === 'move' ? (line.label === 'Strength' ? 'barbell' : 'person-simple-run') : icons[line.key]
   return (
     <li className="plan-row" data-key={line.key} data-open={open} style={{ '--d': `${delay}ms` } as CSSProperties}>
@@ -83,6 +87,13 @@ function Row({ line, open, onToggle, delay }: { line: PlanLine; open: boolean; o
         <span className="plan-row__value">{line.value}</span>
       </button>
       {open && line.reason && <p className="plan-row__reason">{line.reason}</p>}
+      {open && container && (
+        <div className="chips" style={{ margin: '4px 0 14px 44px' }} role="group" aria-label="What you drink from">
+          {SIZES.map(([c, label]) => (
+            <button key={c} type="button" className="chip-option" aria-pressed={container === c} onClick={() => onContainer?.(c)}>{label}</button>
+          ))}
+        </div>
+      )}
     </li>
   )
 }

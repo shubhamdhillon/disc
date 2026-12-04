@@ -184,13 +184,15 @@ export function buildPlan(a: Answers): Plan {
 const dayName: Record<string, string> = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' }
 
 function ownPlan(a: Answers): Plan {
+  // Water is counted in whatever they drink from. The day's amount comes from their plan, or 2 litres.
   const c = a.container ?? 'glass'
-  const waterMl = a.myWater * containerMl[c]
+  const count = Math.max(1, Math.round((a.myWaterMl ?? 2000) / containerMl[c]))
+  const waterMl = count * containerMl[c]
   const [one, many] = containerName[c]
   const lines: PlanLine[] = [
     { key: 'cal', group: 'hero', label: 'Calories', value: fmt(a.myCalories), reason: '' },
     { key: 'protein', group: 'day', label: 'Protein', value: `${a.myProtein} g`, reason: '' },
-    { key: 'water', group: 'day', label: 'Water', value: `${a.myWater} ${a.myWater === 1 ? one : many}`, reason: `About ${(waterMl / 1000).toFixed(1).replace('.0', '')} L.` },
+    { key: 'water', group: 'day', label: 'Water', value: `${count} ${count === 1 ? one : many}`, reason: `About ${(waterMl / 1000).toFixed(2).replace(/\.?0+$/, '')} L.` },
     { key: 'move', group: 'week', label: 'Workouts', value: a.myWorkoutDays ? `${a.myWorkoutDays} days` : 'Not planned yet', reason: '' },
     { key: 'weigh', group: 'week', label: 'Check-in', value: `${dayName[a.weighIn ?? 'mon']} morning`, reason: a.goal === 'recomp' ? 'Weight, plus waist and arms every two weeks, since the scale barely moves.' : 'Weight before breakfast, once a week.' },
   ]
