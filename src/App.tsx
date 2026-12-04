@@ -116,7 +116,7 @@ export default function App() {
           onChange={p => setAnswers(a => ({ ...a, ...p }))} />
       )}
       {screen === 'email' && (
-        <Email initial={email} mode={mode}
+        <Email initial={email} mode={mode} answers={answers}
           onBack={() => setScreen(mode === 'save' ? 'plan' : 'welcome')}
           onSent={e => { setEmail(e); setScreen('code') }} />
       )}
