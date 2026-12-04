@@ -104,18 +104,18 @@
     position: relative;
     width: 100%;
     height: calc(var(--wheel-row) * 5);
-    border-radius: var(--radius-lg);
-    background: var(--key-face);
     overflow: hidden;
   }
+  /* The pick sits on one soft band. No box around the wheel and no outline, so it
+     doesn't look like a selected answer inside another box. */
   .wheel__band {
     position: absolute;
-    left: 8px; right: 8px;
+    left: 0; right: 0;
     top: calc(var(--wheel-row) * 2);
     height: var(--wheel-row);
-    border-radius: 12px;
-    background: var(--choice-surface);
-    border: 2px solid var(--choice);
+    border-radius: 14px;
+    background: var(--key-face);
+    box-shadow: inset 0 0 0 1px var(--key-line);
   }
   .wheel__scroll {
     position: relative;
@@ -124,8 +124,8 @@
     scroll-snap-type: y mandatory;
     scrollbar-width: none;
     padding: calc(var(--wheel-row) * 2) 0;
-    -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
-            mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+    -webkit-mask-image: linear-gradient(transparent, #000 34%, #000 66%, transparent);
+            mask-image: linear-gradient(transparent, #000 34%, #000 66%, transparent);
   }
   .wheel__scroll::-webkit-scrollbar { display: none; }
   .wheel__item {
@@ -134,11 +134,11 @@
     scroll-snap-align: center;
     color: var(--text-muted);
     font-size: var(--size-17);
-    font-weight: var(--weight-bold);
+    font-weight: var(--weight-semibold);
     font-variant-numeric: tabular-nums;
     transition: color 120ms, font-size 120ms;
   }
-  .wheel__item[data-distance="0"] { color: var(--text); font-size: 22px; font-weight: var(--weight-black); }
+  .wheel__item[data-distance="0"] { color: var(--text); font-size: 22px; font-weight: var(--weight-heavy); }
   .wheel__item[data-distance="2"], .wheel__item[data-distance="3"] { opacity: .5; }
 
   /* Stepper */
@@ -267,7 +267,21 @@
   /* The burn number, once, on its own screen */
   .question__body--result { flex: 1; display: grid; place-items: center; }
   .burn-reveal { display: flex; flex-direction: column; align-items: center; text-align: center; padding-bottom: 40px; }
-  .burn-reveal__art { width: 150px; height: 150px; margin-bottom: 28px; }
+  .burn-reveal__art { width: 150px; height: 150px; margin-bottom: 28px; overflow: visible; animation: flame-in .5s cubic-bezier(.3, 1.5, .5, 1) both; }
+  .flame { transform-box: fill-box; transform-origin: 50% 100%; }
+  .flame--body { animation: flame-sway 1.7s ease-in-out infinite alternate; }
+  .flame--inner { animation: flame-lick .55s ease-in-out infinite alternate; }
+  .flame--core { animation: flame-lick .4s ease-in-out infinite alternate-reverse; }
+  .flame--spark { transform-origin: 50% 50%; animation: twinkle 1.1s ease-in-out infinite alternate; }
+  .flame--spark:nth-of-type(2) { animation-delay: .4s; }
+  .flame--spark:nth-of-type(3) { animation-delay: .8s; }
+  .burn-reveal__lead, .burn-reveal__unit { animation: rise .4s ease-out both; }
+  .burn-reveal__lead { animation-delay: .25s; }
+  .burn-reveal__unit { animation-delay: 1.9s; }
+  @keyframes flame-in { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes flame-sway { from { transform: rotate(-2.5deg) scaleY(.97); } to { transform: rotate(2.5deg) scaleY(1.04); } }
+  @keyframes flame-lick { from { transform: scale(.9, .88); } to { transform: scale(1.04, 1.08); } }
+  @media (prefers-reduced-motion: reduce) { .burn-reveal__art, .flame, .burn-reveal__lead, .burn-reveal__unit { animation: none; } }
   .burn-reveal__lead { color: var(--text-muted); font-size: var(--size-17); }
   .burn-reveal__num { margin: 4px 0 2px; font-size: 68px; font-weight: var(--weight-bold); line-height: 1.05; letter-spacing: -0.02em; color: var(--text); }
   .burn-reveal__unit { color: var(--text-muted); font-size: var(--size-17); }

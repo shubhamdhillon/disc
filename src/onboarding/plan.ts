@@ -13,7 +13,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN')
 const has = (a: Answers, h: Answers['health'][number]) => a.health.includes(h)
 
 /** What the body uses on a usual day. */
-function bmr(a: Answers): number {
+export function bmr(a: Answers): number {
   const sexAdj = a.sex === 'male' ? 5 : a.sex === 'female' ? -161 : -78
   return 10 * a.weight + 6.25 * a.height - 5 * a.age + sexAdj
 }

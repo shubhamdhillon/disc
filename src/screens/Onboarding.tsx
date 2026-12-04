@@ -9,7 +9,7 @@ import {
   loadAnswers, saveAnswers, type Answers, type Experience, type Goal, type Health, type Sex, type Steps, type Workday,
 } from '../onboarding/answers'
 import { checkPlan, headline, withPlanTraining } from '../onboarding/planCheck'
-import { maintenance } from '../onboarding/plan'
+import { bmr, maintenance } from '../onboarding/plan'
 import PlanCheck from '../components/PlanCheck'
 
 /* Setup questions for a journey. One question per screen, answers kept on the phone,
@@ -51,28 +51,46 @@ const goals: Option<Goal>[] = [
 const burnWithPlan = (a: Answers) =>
   Math.round(maintenance(withPlanTraining(a, a.planDetail ?? { meals: [], rules: [], workout: [] })) / 10) * 10
 
-/* The flame for the burn screen. Drawn in layers of shade with sparkles, so it reads as a picture, not an icon. */
+/* The flame for the burn screen. Drawn in layers of shade so each layer can move by itself. */
 function FlameArt() {
-  const spark = (x: number, y: number, s: number) =>
-    <path d={`M${x} ${y - s}Q${x} ${y} ${x + s} ${y}Q${x} ${y} ${x} ${y + s}Q${x} ${y} ${x - s} ${y}Q${x} ${y} ${x} ${y - s}Z`} fill="#FFD84D" />
+  const spark = (x: number, y: number, r: number) =>
+    <path className="flame flame--spark" d={`M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z`} fill="#FFD84D" />
   return (
     <svg className="burn-reveal__art" viewBox="0 0 200 200" aria-hidden="true">
-      <path d="M100 14C112 44 150 62 150 112C150 150 128 178 100 178C72 178 50 150 50 112C50 92 58 78 68 66C72 82 80 90 88 92C82 62 88 34 100 14Z" fill="#FF7A1A" />
-      <path d="M100 14C112 44 150 62 150 112C150 150 128 178 100 178C122 160 132 110 100 14Z" fill="#F2552C" />
-      <path d="M63 106C60 124 65 140 74 151" fill="none" stroke="#FFA95C" strokeWidth="7" strokeLinecap="round" />
-      <path d="M100 92C110 110 126 120 126 140C126 160 114 172 100 172C86 172 74 160 74 140C74 127 81 119 87 111C89 120 93 124 98 124C96 113 96 102 100 92Z" fill="#FFCD0A" />
-      <path d="M100 130C107 140 112 146 112 153C112 162 106 168 100 168C94 168 88 162 88 153C88 146 93 140 100 130Z" fill="#FFF0A6" />
+      <g className="flame flame--body">
+        <path d="M100 14C112 44 150 62 150 112C150 150 128 178 100 178C72 178 50 150 50 112C50 92 58 78 68 66C72 82 80 90 88 92C82 62 88 34 100 14Z" fill="#FF7A1A" />
+        <path d="M100 14C112 44 150 62 150 112C150 150 128 178 100 178C122 160 132 110 100 14Z" fill="#F2552C" />
+        <path d="M63 106C60 124 65 140 74 151" fill="none" stroke="#FFA95C" strokeWidth="7" strokeLinecap="round" />
+        <path className="flame flame--inner" d="M100 92C110 110 126 120 126 140C126 160 114 172 100 172C86 172 74 160 74 140C74 127 81 119 87 111C89 120 93 124 98 124C96 113 96 102 100 92Z" fill="#FFCD0A" />
+        <path className="flame flame--core" d="M100 130C107 140 112 146 112 153C112 162 106 168 100 168C94 168 88 162 88 153C88 146 93 140 100 130Z" fill="#FFF0A6" />
+      </g>
       {spark(160, 46, 15)}{spark(36, 62, 10)}{spark(168, 150, 8)}
     </svg>
   )
 }
 
-function BurnReveal({ calories }: { calories: number }) {
+/* The number is counted up in front of you, from the body at rest to the full day,
+   so it reads as worked out and not as a fixed template. */
+function BurnReveal({ calories, from }: { calories: number; from: number }) {
+  const [shown, setShown] = useState(from)
+  const [done, setDone] = useState(false)
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { setShown(calories); setDone(true); return }
+    let raf = 0
+    const t0 = performance.now() + 500, ms = 1400
+    const tick = (t: number) => {
+      const p = Math.max(0, Math.min(1, (t - t0) / ms))
+      setShown(Math.round((from + (calories - from) * (1 - Math.pow(1 - p, 3))) / 10) * 10)
+      if (p < 1) raf = requestAnimationFrame(tick); else { setShown(calories); setDone(true) }
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [calories, from])
   return (
     <div className="burn-reveal">
       <FlameArt />
       <p className="burn-reveal__lead">Your body burns about</p>
-      <h1 className="burn-reveal__num">{calories.toLocaleString('en-IN')}</h1>
+      <h1 className="burn-reveal__num" data-done={done} aria-live="polite">{shown.toLocaleString('en-IN')}</h1>
       <p className="burn-reveal__unit">calories a day</p>
     </div>
   )
@@ -326,7 +344,7 @@ const STEPS: Step[] = [
     title: () => 'Your body burns about',
     result: true,
     ready: () => true,
-    body: a => <BurnReveal calories={burnWithPlan(a)} />,
+    body: a => <BurnReveal calories={burnWithPlan(a)} from={Math.round(bmr(a) / 10) * 10} />,
   },
   {
     id: 'check', section: 3,
