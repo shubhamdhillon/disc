@@ -10,7 +10,7 @@ export function friendlyError(message: string): string {
   const m = message.toLowerCase()
   if (m.includes('rate limit') || m.includes('security purposes')) return "We've sent a few codes already. Give it a minute and try again."
   if (m.includes('signups not allowed') || m.includes('user not found')) return "We couldn't find an account with that email. Start your journey instead?"
-  if (m.includes('not authorized')) return "We can't email that address yet. Disc is still in testing."
+  if (m.includes('not authorized')) return "We can't email that address yet. Dig In is still in testing."
   if (m.includes('fetch') || m.includes('network')) return "Couldn't reach us. Check your internet and try again."
   return 'Something went wrong on our side. Try again?'
 }

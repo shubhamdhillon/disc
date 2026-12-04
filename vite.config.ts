@@ -13,10 +13,10 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false, // registered in src/lib/updates.ts, which also reloads on update
-      includeAssets: ['favicon-64.png', 'apple-touch-icon-v2.png'],
+      includeAssets: ['favicon-64.png', 'apple-touch-icon-v3.png'],
       manifest: {
-        name: 'Disc',
-        short_name: 'Disc',
+        name: 'Dig In',
+        short_name: 'Dig In',
         description: 'The fitness app for working professionals',
         theme_color: '#050406',
         background_color: '#050406',

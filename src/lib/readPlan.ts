@@ -72,7 +72,7 @@ async function toPayload(file: File): Promise<{ data: string; mimeType: string }
     try { return await shrinkImage(file) }
     catch { throw new ReadPlanError("Couldn't open that photo. Try a screenshot or a different picture.") }
   }
-  throw new ReadPlanError('Disc can read photos and PDFs. Try one of those?')
+  throw new ReadPlanError('Dig In can read photos and PDFs. Try one of those?')
 }
 
 /** A plan can be more than one screenshot, e.g. the diet and the workout week. */

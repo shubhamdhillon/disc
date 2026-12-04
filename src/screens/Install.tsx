@@ -27,7 +27,7 @@ function OpenInSafari({ onBack }: { onBack: () => void }) {
         <i className="install-art__app" />
       </div>
       <h1 className="question__title">Open this in Safari first</h1>
-      <p className="question__help">On iPhone, only Safari can put Disc on your home screen properly. Takes a few seconds.</p>
+      <p className="question__help">On iPhone, only Safari can put Dig In on your home screen properly. Takes a few seconds.</p>
       <ol className="install-steps">
         <li className="install-step"><span className="install-step__num">1</span>
           <span>Copy the link with the button below</span></li>
@@ -56,11 +56,11 @@ export default function Install({ onBack }: { onBack: () => void }) {
         <i className="install-art__app" />
       </div>
 
-      <h1 className="question__title">Put Disc on your home screen</h1>
+      <h1 className="question__title">Put Dig In on your home screen</h1>
       <p className="question__help">
         {ios
           ? 'Takes 10 seconds. iPhone keeps home-screen apps separate from Safari, so this way you only sign in once.'
-          : 'Takes 10 seconds. Then Disc opens like any other app.'}
+          : 'Takes 10 seconds. Then Dig In opens like any other app.'}
       </p>
 
       {ios ? (
@@ -71,7 +71,7 @@ export default function Install({ onBack }: { onBack: () => void }) {
           <li className="install-step"><span className="install-step__num">2</span>
             <span>Scroll down, tap <span className="chip">Add to Home Screen</span></span></li>
           <li className="install-step"><span className="install-step__num">3</span>
-            <span>Tap <b>Add</b>, then open Disc from your home screen
+            <span>Tap <b>Add</b>, then open Dig In from your home screen
               <span className="install-step__small">Leave "Open as Web App" switched on.</span></span></li>
         </ol>
       ) : (
@@ -81,7 +81,7 @@ export default function Install({ onBack }: { onBack: () => void }) {
           <li className="install-step"><span className="install-step__num">2</span>
             <span>Tap <span className="chip">Install app</span> or <span className="chip">Install and create shortcut</span></span></li>
           <li className="install-step"><span className="install-step__num">3</span>
-            <span>Open Disc from your home screen</span></li>
+            <span>Open Dig In from your home screen</span></li>
         </ol>
       )}
 
