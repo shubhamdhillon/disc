@@ -42,25 +42,19 @@
   .welcome__thing--flag .welcome__float { transform-origin: 28% 100%; animation-timing-function: ease-in-out; animation-direction: alternate; }
 
   .welcome__title {
-    max-width: 320px;
-    margin-top: 22px;
-    text-wrap: balance;
+    margin-top: 24px;
+    text-wrap: balance;   /* breaks as 'Give your goal / a finish date', never leaving 'a' at a line end */
     font-weight: var(--weight-black);
     font-size: 27px;
     line-height: 1.15;
     letter-spacing: -.01em;
     text-align: center;
   }
-  .welcome__line { max-width: 320px; margin-top: 10px; text-align: center; text-wrap: balance; font-size: 16px; font-weight: var(--weight-semibold); line-height: 1.4; color: var(--text-muted); }
+  .welcome__line { margin-top: 10px; text-align: center; text-wrap: pretty; font-size: 16px; font-weight: var(--weight-semibold); line-height: 1.4; color: var(--text-muted); }
 
   .welcome__footer { width: 100%; margin-top: auto; padding-top: 32px; }
   .welcome__footer .button { --button-height: 54px; font-size: var(--size-16); }
-  /* The second way in is a quiet text button, so only one thing on the screen asks to be tapped */
-  .welcome__footer .welcome__second {
-    --button-bg: transparent; --button-lip: transparent; --button-edge: transparent; --button-text: var(--text-muted);
-    --button-depth: 0px; --button-height: 48px;
-    margin-top: 6px; border: 0; box-shadow: none; font-weight: var(--weight-bold);
-  }
+  .welcome__second { margin-top: 12px; }
   /* Testing aid: which version is on the phone. Remove before launch. */
   .welcome__build { margin-top: 10px; text-align: center; color: var(--surface-border); font-size: 11px; font-weight: var(--weight-bold); }
 

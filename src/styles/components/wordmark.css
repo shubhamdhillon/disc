@@ -3,8 +3,8 @@
 @layer components {
   :root {
     /* Shared by the splash and the welcome screen so the name lands on the same spot */
-    --welcome-mark: 126px;
-    --welcome-top: 62px;
+    --welcome-mark: 96px;
+    --welcome-top: 22px;
   }
   .wordmark { display: block; width: 100%; height: auto; overflow: visible; }
   .wordmark__letters { fill: var(--wordmark-ink, var(--text)); }
