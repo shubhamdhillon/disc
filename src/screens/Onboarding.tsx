@@ -65,7 +65,7 @@ const STEPS: Step[] = [
     id: 'goal', section: 0,
     title: () => 'Where are you headed?',
     ready: a => !!a.goal,
-    body: (a, set) => <OptionRows options={goals} selected={one(a.goal)} onPick={v => set({ goal: v })} />,
+    body: (a, set) => <OptionRows grid options={goals} selected={one(a.goal)} onPick={v => set({ goal: v })} />,
   },
   {
     id: 'date', section: 0, optional: true,
@@ -235,6 +235,7 @@ const STEPS: Step[] = [
     body: (a, set) => (
       <>
         <OptionRows<Steps>
+          grid
           options={[
             { value: 'low', label: 'Under 3,000 steps', icon: <I name="office-chair" /> },
             { value: 'some', label: '3,000 to 7,000 steps', icon: <I name="footprints" /> },

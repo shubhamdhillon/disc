@@ -10,16 +10,18 @@ export function toggle<T extends string>(list: T[], v: T, exclusive: T[] = []): 
   return [...list.filter(x => !exclusive.includes(x)), v]
 }
 
-/** Answers as full-width rows: for longer labels or more than four choices.
+/** Answers as full-width rows, icon beside the words.
+    `grid` puts them in two columns with the icon above the words: for four short answers.
     Single choice shows a tick only on the picked row; `multi` shows a box on every row. */
-export function OptionRows<T extends string>({ options, selected, onPick, multi = false }: {
+export function OptionRows<T extends string>({ options, selected, onPick, multi = false, grid = false }: {
   options: Option<T>[]
   selected: T[]
   onPick: (v: T) => void
   multi?: boolean
+  grid?: boolean
 }) {
   return (
-    <div className="option-rows">
+    <div className={`option-rows${grid ? ' option-rows--grid' : ''}`}>
       {options.map(o => (
         <button key={o.value} type="button" className="option-row" aria-pressed={selected.includes(o.value)} onClick={() => onPick(o.value)}>
           {o.icon && <span className="option-row__icon">{o.icon}</span>}

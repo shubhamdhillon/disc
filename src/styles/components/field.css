@@ -37,7 +37,7 @@
     --button-edge: transparent;
     --button-text: var(--text-muted);
   }
-  .button:disabled:active { transform: none; box-shadow: 0 var(--button-depth) 0 var(--button-lip); }
+  .button:disabled:active { transform: none; }
 
   .text-link { padding: 0; color: var(--label); font-weight: var(--weight-heavy); white-space: nowrap; }
 }

@@ -45,9 +45,9 @@
   /* Where you are: "Part 2 of 4 · Your day" */
   .question__section {
     margin-bottom: var(--space-2);
-    color: var(--label);
+    color: var(--text-muted);
     font-size: var(--size-13);
-    font-weight: var(--weight-heavy);
+    font-weight: var(--weight-semibold);
   }
   .question__section i { font-style: normal; opacity: .6; }
 

@@ -24,6 +24,16 @@
   .option-row:active { transform: scale(.985); }
   .option-row[aria-pressed="true"] { --row-bg: var(--choice-surface); --row-ring: var(--choice); }
 
+  /* Two columns, icon above the words, tick in the corner */
+  .option-rows--grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .option-rows--grid .option-row {
+    position: relative; flex-direction: column; align-items: flex-start; gap: 14px;
+    min-height: 118px; padding: 18px;
+  }
+  .option-rows--grid .option-row__icon, .option-rows--grid .option-row__icon svg { width: 30px; height: 30px; }
+  .option-rows--grid .option-row__text { flex: none; }
+  .option-rows--grid .option-row__tick, .option-rows--grid .option-row__box { position: absolute; top: 14px; right: 14px; }
+
   /* Five icon colours, used in order down any list */
   .option-row:nth-child(5n+1), .option-tile:nth-child(5n+1), .chip-option:nth-child(5n+1) { --icon: var(--icon-1); }
   .option-row:nth-child(5n+2), .option-tile:nth-child(5n+2), .chip-option:nth-child(5n+2) { --icon: var(--icon-2); }
