@@ -114,13 +114,13 @@ const STEPS: Step[] = [
   // ── Your goal ────────────────────────────────────────
   {
     id: 'goal', section: 0,
-    title: () => 'Where are you headed?',
+    title: () => "What's your goal?",
     ready: a => !!a.goal,
     body: (a, set) => <OptionRows grid options={goals} selected={one(a.goal)} onPick={v => set({ goal: v })} />,
   },
   {
-    id: 'date', section: 0, optional: true,
-    title: () => 'Got a date in mind?',
+    id: 'date', section: 0,
+    title: () => 'Pick your finish date',
     ready: a => !!a.byDate,
     body: (a, set) => (
       // iPhones draw an empty date box as a blank bar, so we draw our own and lay the real one invisibly on top
@@ -130,7 +130,7 @@ const STEPS: Step[] = [
         </span>
         <I name="calendar-check" />
         <input
-          type="date" aria-label="Your date"
+          type="date" aria-label="Your finish date"
           min={new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)}
           value={a.byDate ?? ''}
           onChange={e => set({ byDate: e.target.value || undefined })}
