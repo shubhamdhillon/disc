@@ -1,118 +1,133 @@
-import { useRef, useState } from 'react'
-import { OptionRows } from './inputs/Options'
-import { readPlan, ReadPlanError, MAX_PLAN_FILES } from '../lib/readPlan'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { MAX_PLAN_FILES, readPlan, ReadPlanError } from '../lib/readPlan'
+import { pendingPlan } from '../lib/planFiles'
 import type { Answers } from '../onboarding/answers'
-import type { PlanDetail, Range } from '../lib/readPlan'
 
-const DAY = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' }
-const span = (r: Range | undefined, unit: string) => (!r || r[1] === 0 ? '' : r[0] === r[1] ? `${r[0]} ${unit}` : `${r[0]} to ${r[1]} ${unit}`)
+type Set = (p: Partial<Answers>) => void
+interface Go { next: () => void; back: () => void }
 
-/* The plan shown back as we read it, so a wrong read is caught before the journey starts. */
-function PlanBack({ plan }: { plan?: PlanDetail }) {
-  if (!plan) return null
-  const gym = plan.workout.filter(d => !d.rest)
-  const head = { marginTop: 16 }
+/* Step 1 of 3 for a plan: pick the files. They show as attachments in the box.
+   Nothing is read until Continue. */
+export function PlanUpload({ a, set, go }: { a: Answers; set: Set; go: Go }) {
+  const input = useRef<HTMLInputElement>(null)
+  const [files, setFiles] = useState<File[]>(pendingPlan.get())
+  const [note, setNote] = useState('')
+  const thumbs = useMemo(() => files.map(f => (f.type.startsWith('image/') ? URL.createObjectURL(f) : '')), [files])
+  useEffect(() => () => thumbs.forEach(u => u && URL.revokeObjectURL(u)), [thumbs])
+
+  const keep = (next: File[]) => {
+    pendingPlan.set(next)
+    setFiles(next)
+    set({ planSource: next.length || a.planDetail ? 'upload' : undefined, planPicked: next.length })
+  }
+  const add = (list: FileList | null) => {
+    const all = [...files, ...Array.from(list ?? [])]
+    setNote(all.length > MAX_PLAN_FILES ? `Up to ${MAX_PLAN_FILES} pages. We kept the first ${MAX_PLAN_FILES}.` : '')
+    keep(all.slice(0, MAX_PLAN_FILES))
+    if (input.current) input.current.value = ''
+  }
+  const alreadyRead = !files.length && a.planSource === 'upload' && !!a.planDetail
+
   return (
     <>
-      {plan.meals.length > 0 && (
-        <>
-          <p className="upload-found__title" style={head}>Your meals</p>
-          <ul>
-            {plan.meals.map((m, i) => {
-              const numbers = [span(m.calories, 'cal'), span(m.protein, 'g protein')].filter(Boolean).join(', ')
-              return <li key={i}>{m.name}{numbers ? `. ${numbers}` : ''}{m.soft || m.estimated ? ' (rough)' : ''}</li>
-            })}
-          </ul>
-        </>
+      <input ref={input} type="file" accept="image/*,application/pdf" multiple hidden onChange={e => add(e.target.files)} />
+      {files.length === 0 ? (
+        <button type="button" className="dropbox" onClick={() => input.current?.click()}>
+          <span className="dropbox__plus" aria-hidden="true">+</span>
+          <span className="dropbox__title">{alreadyRead ? 'Your plan is in' : 'Add your plan'}</span>
+          <span className="dropbox__hint">{alreadyRead ? 'Tap to upload a different one' : 'Photos or a PDF'}</span>
+        </button>
+      ) : (
+        <div className="dropbox dropbox--filled">
+          {files.map((f, i) => (
+            <div key={i} className="attach">
+              {thumbs[i] ? <img src={thumbs[i]} alt="" /> : <span className="attach__pdf">PDF</span>}
+              <button type="button" className="attach__remove" aria-label={`Remove ${f.name}`} onClick={() => keep(files.filter((_, j) => j !== i))}>×</button>
+            </div>
+          ))}
+          {files.length < MAX_PLAN_FILES && (
+            <button type="button" className="attach attach--add" aria-label="Add another page" onClick={() => input.current?.click()}>+</button>
+          )}
+        </div>
       )}
-      {gym.length > 0 && (
-        <>
-          <p className="upload-found__title" style={head}>Your gym days</p>
-          <ul>{gym.map(d => <li key={d.day}>{DAY[d.day]}{d.focus ? `. ${d.focus}` : ''}</li>)}</ul>
-        </>
-      )}
-      {plan.rules.length > 0 && (
-        <>
-          <p className="upload-found__title" style={head}>Rules on your plan</p>
-          <ul>{plan.rules.map(r => <li key={r}>{r}</li>)}</ul>
-        </>
-      )}
+      {note && <p className="field-note" style={{ marginTop: 10 }}>{note}</p>}
+      <button type="button" className="text-button" style={{ marginTop: 18 }}
+        onClick={() => { pendingPlan.set([]); set({ planSource: 'type', planPicked: 0, planDetail: undefined, planFound: undefined }); go.next() }}>
+        I'll type it in instead
+      </button>
     </>
   )
 }
 
-/* "Yes, I'll add mine": upload a photo or PDF of the plan, or type the numbers. */
-export default function PlanUpload({ a, set }: { a: Answers; set: (p: Partial<Answers>) => void }) {
-  const input = useRef<HTMLInputElement>(null)
-  const [state, setState] = useState<'idle' | 'reading' | 'error'>('idle')
+/* Step 2 of 3: the app reads the files. Shows a page being scanned, then moves on by itself. */
+const LINES = ['Finding your meals', 'Finding your gym days', 'Adding it up']
+export function PlanReading({ a, set, go }: { a: Answers; set: Set; go: Go }) {
   const [error, setError] = useState('')
+  const [line, setLine] = useState(0)
+  const [attempt, setAttempt] = useState(0)
 
-  async function onFiles(list: FileList | null) {
-    const files = Array.from(list ?? [])
-    if (!files.length) return
-    setState('reading')
-    try {
-      const r = await readPlan(files)
+  useEffect(() => {
+    const t = setInterval(() => setLine(n => (n + 1) % LINES.length), 1400)
+    return () => clearInterval(t)
+  }, [])
+
+  useEffect(() => {
+    let gone = false
+    const files = pendingPlan.get()
+    // Nothing new to read: already read means carry on, otherwise go back and pick a file
+    if (!files.length) { if (a.planDetail) go.next(); else go.back(); return }
+    const wait = new Promise(r => setTimeout(r, 2200))   // long enough to see what is happening
+    pendingPlan.once(() => Promise.all([readPlan(files), wait]).then(([r]) => r)).then(r => {
+      if (gone) return
       if (r.notAPlan || (!r.calories && !r.protein && r.workoutDays === undefined && !r.meals.length)) {
-        setState('error')
-        setError("We couldn't find any plan numbers in that. Try another page, or type them in.")
+        setError("We couldn't find a plan in that. Try another page, or type it in.")
         return
       }
-      const found: string[] = []
-      if (r.calories) found.push(`${r.calories.toLocaleString('en-IN')} calories a day`)
-      if (r.protein) found.push(`${r.protein} g protein a day`)
-      if (r.workoutDays !== undefined) found.push(`${r.workoutDays} workout days a week`)
-      if (r.waterMl) found.push(`${(r.waterMl / 1000).toFixed(1).replace('.0', '')} L water a day`)
+      pendingPlan.set([])
       set({
-        planSource: 'upload',
-        planFound: { summary: r.summary, estimated: r.estimated, found },
+        planSource: 'upload', planPicked: 0,
+        planFound: { summary: r.summary, estimated: r.estimated, found: [] },
         planDetail: { caloriesRange: r.caloriesRange, proteinRange: r.proteinRange, meals: r.meals, rules: r.rules, workout: r.workout },
+        myNumbersSet: !!(r.calories || r.protein),
         ...(r.calories ? { myCalories: r.calories } : {}),
         ...(r.protein ? { myProtein: r.protein } : {}),
-        ...(r.workoutDays !== undefined ? { myWorkoutDays: r.workoutDays } : {}),
+        myWorkoutDays: r.workoutDays,
         ...(r.waterMl ? { myWaterMl: r.waterMl } : {}),
       })
-      setState('idle')
-    } catch (e) {
-      setState('error')
-      setError(e instanceof ReadPlanError ? e.message : "We couldn't read that one. Try again, or type the numbers in.")
-    } finally {
-      if (input.current) input.current.value = ''
-    }
-  }
+      go.next()
+    }).catch(e => {
+      if (gone) return
+      setError(e instanceof ReadPlanError ? e.message : "We couldn't read that one. Try again, or type it in.")
+    })
+    return () => { gone = true }
+    // Runs once per attempt. The answers it reads are the ones on screen when it starts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt])
 
+  if (error) return (
+    <div className="reading">
+      <p className="reading__title" role="alert">{error}</p>
+      <button type="button" className="button" style={{ marginTop: 24 }} onClick={go.back}>Pick another file</button>
+      <button type="button" className="text-button" onClick={() => { pendingPlan.set([...pendingPlan.get()]); setError(''); setAttempt(n => n + 1) }}>Try again</button>
+    </div>
+  )
   return (
-    <>
-      <OptionRows<'upload' | 'type'>
-        options={[
-          { value: 'upload', label: 'Upload photos or a PDF', hint: `Meals and workouts, up to ${MAX_PLAN_FILES} pages` },
-          { value: 'type', label: "I'll type the numbers" },
-        ]}
-        selected={a.planSource ? [a.planSource] : []}
-        onPick={v => {
-          if (v === 'type') { set({ planSource: 'type', planFound: undefined, planDetail: undefined }); setState('idle'); return }
-          input.current?.click()
-        }}
-      />
-      <input ref={input} type="file" accept="image/*,application/pdf" multiple hidden onChange={e => onFiles(e.target.files)} />
-
-      {state === 'reading' && <p className="upload-reading"><i aria-hidden="true" />Reading your plan…</p>}
-      {state === 'error' && <p className="answer-note answer-note--warn" role="alert">{error}</p>}
-      {state === 'idle' && a.planSource === 'upload' && a.planFound && (
-        <div className="upload-found">
-          <p className="upload-found__title">Found in your plan</p>
-          {a.planFound.summary && <p className="field-note" style={{ paddingLeft: 0 }}>{a.planFound.summary}</p>}
-          <ul>{a.planFound.found.map(f => <li key={f}>{f}</li>)}</ul>
-          <PlanBack plan={a.planDetail} />
-          <p className="field-note" style={{ paddingLeft: 0, marginTop: 10 }}>
-            {a.planFound.estimated ? 'Your plan lists meals, not totals, so these are our estimate. ' : ''}
-            You can check and change everything next.
-          </p>
-        </div>
-      )}
-      {a.planSource !== 'type' && state !== 'reading' && (
-        <p className="field-note" style={{ marginTop: 14 }}>Google's Gemini AI reads the file. Disc checks the numbers itself and doesn't keep the file.</p>
-      )}
-    </>
+    <div className="reading" aria-live="polite">
+      <svg className="reading__art" viewBox="0 0 160 190" aria-hidden="true">
+        <rect x="22" y="14" width="116" height="156" rx="16" fill="#2C2A30" />
+        <rect x="22" y="14" width="116" height="156" rx="16" fill="none" stroke="#3B3842" strokeWidth="2" />
+        {[40, 62, 84, 106, 128].map((y, i) => (
+          <g key={y}>
+            <circle cx="42" cy={y + 5} r="5" fill={['#FF7A1A', '#785EFF', '#2297F8', '#2FB344', '#F0428A'][i]} />
+            <rect x="56" y={y} width={[58, 44, 64, 38, 52][i]} height="10" rx="5" fill="#4A4752" />
+          </g>
+        ))}
+        <rect className="reading__scan" x="14" y="20" width="132" height="6" rx="3" fill="#AA9BF9" />
+        <path className="reading__spark" d="M146 6Q146 18 158 18Q146 18 146 30Q146 18 134 18Q146 18 146 6Z" fill="#FFD84D" />
+        <path className="reading__spark reading__spark--late" d="M12 150Q12 158 20 158Q12 158 12 166Q12 158 4 158Q12 158 12 150Z" fill="#FFD84D" />
+      </svg>
+      <p className="reading__title">Reading your plan</p>
+      <p className="reading__line" key={line}>{LINES[line]}</p>
+    </div>
   )
 }

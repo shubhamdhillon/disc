@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import BackButton from '../components/BackButton'
-import { Chips, OptionRows, toggle, type Option } from '../components/inputs/Options'
+import { OptionRows, toggle, type Option } from '../components/inputs/Options'
 import Wheel, { range } from '../components/inputs/Wheel'
-import Stepper from '../components/inputs/Stepper'
-import PlanUpload from '../components/PlanUpload'
+import { PlanReading, PlanUpload } from '../components/PlanUpload'
+import PlanResult from '../components/PlanResult'
 import { I } from '../components/icons'
 import {
   loadAnswers, saveAnswers, type Answers, type Experience, type Goal, type Health, type Sex, type Steps, type Workday,
@@ -26,9 +26,10 @@ interface Step {
   help?: (a: Answers) => string | undefined
   ready: (a: Answers) => boolean
   optional?: boolean
+  auto?: boolean     // a screen that does its work and moves on by itself: no title, no button
   result?: boolean   // a result to read, not a question: centred, with its own picture and words
   when?: (a: Answers) => boolean
-  body: (a: Answers, set: (p: Partial<Answers>) => void) => ReactNode
+  body: (a: Answers, set: (p: Partial<Answers>) => void, go: { next: () => void; back: () => void }) => ReactNode
 }
 
 const timeLabel = (m: number) => {
@@ -298,35 +299,21 @@ const STEPS: Step[] = [
   {
     id: 'my-source', section: 3,
     title: () => 'Now, your plan',
-    help: () => 'Your diet and your workout week. Screenshots work.',
-    ready: a => a.planSource === 'type' || (a.planSource === 'upload' && !!a.planFound),
-    body: (a, set) => <PlanUpload a={a} set={set} />,
+    help: () => 'Your diet and your workout week.',
+    ready: a => (a.planPicked ?? 0) > 0 || (a.planSource === 'upload' && !!a.planDetail),
+    body: (a, set, go) => <PlanUpload a={a} set={set} go={go} />,
   },
   {
-    id: 'my-food', section: 3,
-    title: a => (a.planSource === 'upload' ? 'Do these look right?' : 'Your daily food numbers'),
-    help: a => (a.planSource === 'upload' ? 'From your plan. Tap a number to change it.' : 'Tap the number to type it, or use − and +.'),
+    id: 'reading', section: 3, auto: true, when: a => a.planSource === 'upload',
+    title: () => 'Reading your plan',
     ready: () => true,
-    body: (a, set) => (
-      <>
-        <p className="sub-label" style={{ marginTop: 0 }}>Calories</p>
-        <Stepper value={a.myCalories} onChange={v => set({ myCalories: v })} step={50} min={800} max={6000} unit="kcal" />
-        <p className="sub-label">Protein</p>
-        <Stepper value={a.myProtein} onChange={v => set({ myProtein: v })} step={5} min={20} max={400} unit="g" />
-      </>
-    ),
+    body: (a, set, go) => <PlanReading a={a} set={set} go={go} />,
   },
   {
-    id: 'my-workouts', section: 3, when: a => !a.planDetail?.workout.length,
-    title: () => 'How many days a week do you work out?',
-    ready: a => a.myWorkoutDays !== undefined,
-    body: (a, set) => (
-      <Chips<string>
-        options={['0', '1', '2', '3', '4', '5', '6', '7'].map(n => ({ value: n, label: n === '0' ? 'Not yet' : `${n} day${n === '1' ? '' : 's'}` }))}
-        selected={a.myWorkoutDays === undefined ? [] : [String(a.myWorkoutDays)]}
-        onPick={v => set({ myWorkoutDays: Number(v) })}
-      />
-    ),
+    id: 'plan-result', section: 3,
+    title: a => (a.planSource === 'type' ? 'Your plan' : "Here's what we found"),
+    ready: a => !!a.myNumbersSet && a.myWorkoutDays !== undefined,
+    body: (a, set) => <PlanResult a={a} set={set} />,
   },
   {
     id: 'burn', section: 3,
@@ -358,7 +345,13 @@ export default function Onboarding({ onExit, onDone }: { onExit: () => void; onD
     if (index + 1 < steps.length) setIndex(index + 1)
     else onDone(a)
   }
-  const back = () => (index === 0 ? onExit() : setIndex(index - 1))
+  // Going back skips screens that run by themselves, such as the plan being read
+  const back = () => {
+    let i = index - 1
+    while (i >= 0 && steps[i].auto) i--
+    if (i < 0) onExit(); else setIndex(i)
+  }
+  const bare = step.result || step.auto
 
   // Progress: each part's bar fills with the questions done in it. The question
   // on screen counts as half done, so the bar always shows which part you're in.
@@ -385,13 +378,15 @@ export default function Onboarding({ onExit, onDone }: { onExit: () => void; onD
           ))}
         </div>
       </div>
-      {!step.result && <h1 className={`question__title${help ? '' : ' question__title--alone'}`}>{step.title(answers)}</h1>}
-      {!step.result && help && <p className="question__help">{help}</p>}
-      <div className={`question__body${step.result ? ' question__body--result' : ''}`}>{step.body(answers, set)}</div>
-      <div className="question__footer">
-        <button className="button" disabled={!step.ready(answers)} onClick={next}>Continue</button>
-        {step.optional && <button className="text-button" onClick={next}>Skip for now</button>}
-      </div>
+      {!bare && <h1 className={`question__title${help ? '' : ' question__title--alone'}`}>{step.title(answers)}</h1>}
+      {!bare && help && <p className="question__help">{help}</p>}
+      <div className={`question__body${bare ? ' question__body--result' : ''}`}>{step.body(answers, set, { next, back })}</div>
+      {!step.auto && (
+        <div className="question__footer">
+          <button className="button" disabled={!step.ready(answers)} onClick={next}>Continue</button>
+          {step.optional && <button className="text-button" onClick={next}>Skip for now</button>}
+        </div>
+      )}
     </main>
   )
 }

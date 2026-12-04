@@ -54,6 +54,8 @@ export interface Answers {
   myCalories: number
   myProtein: number
   myWorkoutDays?: number
+  myNumbersSet?: boolean   // calories and protein came from the plan or were typed in
+  planPicked?: number      // files chosen on the upload screen, not read yet
   myWater: number  // containers a day
   myWaterMl?: number         // from an uploaded plan, turned into containers once we know which
   planSource?: 'upload' | 'type'

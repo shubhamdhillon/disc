@@ -173,7 +173,65 @@
   }
   .stepper__unit { color: var(--text-muted); font-size: var(--size-16); font-weight: var(--weight-regular); }
 
-  /* Plan upload */
+  /* Plan upload: a box that holds what you picked */
+  .dropbox {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    width: 100%; min-height: 190px; padding: 20px; border-radius: 18px;
+    background: var(--key-face); border: 2px dashed #4A4752; color: var(--text);
+  }
+  .dropbox--filled { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; gap: 12px; border-style: solid; border-color: var(--choice); }
+  .dropbox__plus { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 6px; border-radius: 14px; background: var(--action); color: var(--on-action); font-size: 28px; font-weight: var(--weight-bold); line-height: 1; }
+  .dropbox__title { font-size: var(--size-17); font-weight: var(--weight-heavy); }
+  .dropbox__hint { color: var(--text-muted); font-size: var(--size-15); }
+  .attach { position: relative; width: 92px; height: 120px; border-radius: 12px; background: #1C1A1F; }
+  .attach img { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; }
+  .attach__pdf { display: grid; place-items: center; height: 100%; color: var(--text-muted); font-weight: var(--weight-heavy); }
+  .attach__remove { position: absolute; top: -8px; right: -8px; width: 26px; height: 26px; border-radius: 50%; background: var(--text); color: #1C1A1F; font-size: 18px; font-weight: var(--weight-heavy); line-height: 1; }
+  .attach--add { display: grid; place-items: center; border: 2px dashed #4A4752; background: transparent; color: var(--text-muted); font-size: 28px; }
+
+  /* The plan being read */
+  .reading { display: flex; flex-direction: column; align-items: center; text-align: center; padding-bottom: 40px; }
+  .reading__art { width: 150px; height: 178px; margin-bottom: 28px; }
+  .reading__scan { animation: scan 1.6s ease-in-out infinite alternate; }
+  .reading__spark { transform-origin: center; transform-box: fill-box; animation: twinkle 1.2s ease-in-out infinite alternate; }
+  .reading__spark--late { animation-delay: .6s; }
+  .reading__title { font-size: var(--size-28); font-weight: var(--weight-heavy); line-height: 1.2; }
+  .reading__line { margin-top: 6px; color: var(--text-muted); font-size: var(--size-17); animation: rise .3s ease-out; }
+  @keyframes scan { from { transform: translateY(0); } to { transform: translateY(138px); } }
+  @keyframes twinkle { from { transform: scale(.55); opacity: .5; } to { transform: scale(1); opacity: 1; } }
+  @keyframes rise { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .reading__scan, .reading__spark, .reading__line { animation: none; } }
+
+  /* What the app understood: the same four cards every time */
+  .plan-cards { display: grid; gap: 12px; }
+  .plan-card { padding: 16px 18px 18px; border-radius: 18px; background: var(--key-face); }
+  .plan-card__head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+  .plan-card__head h2 { color: var(--text-muted); font-size: var(--size-15); font-weight: var(--weight-semibold); }
+  .plan-card__head h2 span { margin-left: 8px; color: var(--text); }
+  .plan-card__edit { padding: 0; color: var(--label); font-size: var(--size-15); font-weight: var(--weight-heavy); }
+  .plan-card__none { color: var(--hint); font-size: var(--size-15); }
+  .plan-card__steppers { display: grid; gap: 12px; }
+  .plan-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .plan-stats b { display: block; font-size: 34px; font-weight: var(--weight-black); line-height: 1.05; letter-spacing: -0.02em; }
+  .plan-stats span { color: var(--text-muted); font-size: var(--size-15); }
+  .plan-rows { list-style: none; margin: 0; padding: 0; }
+  .plan-rows li + li { border-top: 1px solid #3B3842; }
+  .plan-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 11px 0; text-align: left; font-size: var(--size-17); font-weight: var(--weight-semibold); }
+  .plan-rows li:first-child .plan-row { padding-top: 0; }
+  .plan-rows li:last-child .plan-row { padding-bottom: 0; }
+  .plan-row__name i { margin-left: 8px; padding: 2px 8px; border-radius: 8px; background: #3B3842; color: var(--text-muted); font-size: var(--size-12); font-style: normal; font-weight: var(--weight-bold); }
+  .plan-row__num { flex: none; color: var(--text-muted); font-size: var(--size-15); font-weight: var(--weight-regular); }
+  .plan-row__remove, .plan-rules button { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #3B3842; color: var(--text); font-size: 17px; line-height: 1; }
+  .plan-row__items { padding: 0 0 12px; color: var(--text-muted); font-size: var(--size-15); line-height: 1.45; }
+  .plan-week { display: flex; justify-content: space-between; }
+  .plan-day { width: 38px; height: 38px; border-radius: 50%; background: #3B3842; color: var(--text-muted); font-size: var(--size-15); font-weight: var(--weight-heavy); }
+  .plan-day[aria-pressed="true"] { background: var(--action); color: var(--on-action); }
+  .plan-day:not(:disabled) { box-shadow: 0 0 0 2px var(--key-face), 0 0 0 4px #4A4752; }
+  .plan-rules { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .plan-rules li { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 12px; background: #3B3842; font-size: var(--size-15); font-weight: var(--weight-semibold); }
+  .plan-rules button { width: 20px; height: 20px; background: transparent; }
+
+  /* Plan upload (old) */
   .upload-found { margin-top: 18px; padding: 16px 18px; border-radius: var(--radius-md); background: var(--choice-surface); box-shadow: inset 0 0 0 2px var(--choice); }
   .upload-found__title { font-size: var(--size-17); font-weight: var(--weight-black); }
   .upload-found ul { margin: 8px 0 0; padding-left: 18px; color: var(--text); font-size: var(--size-15); font-weight: var(--weight-bold); line-height: 1.6; }
