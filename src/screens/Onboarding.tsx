@@ -26,6 +26,7 @@ interface Step {
   help?: (a: Answers) => string | undefined
   ready: (a: Answers) => boolean
   optional?: boolean
+  result?: boolean   // a result to read, not a question: centred, with its own picture and words
   when?: (a: Answers) => boolean
   body: (a: Answers, set: (p: Partial<Answers>) => void) => ReactNode
 }
@@ -49,10 +50,28 @@ const goals: Option<Goal>[] = [
 const burnWithPlan = (a: Answers) =>
   Math.round(maintenance(withPlanTraining(a, a.planDetail ?? { meals: [], rules: [], workout: [] })) / 10) * 10
 
+/* The flame for the burn screen. Drawn in layers of shade with sparkles, so it reads as a picture, not an icon. */
+function FlameArt() {
+  const spark = (x: number, y: number, s: number) =>
+    <path d={`M${x} ${y - s}Q${x} ${y} ${x + s} ${y}Q${x} ${y} ${x} ${y + s}Q${x} ${y} ${x - s} ${y}Q${x} ${y} ${x} ${y - s}Z`} fill="#FFD84D" />
+  return (
+    <svg className="burn-reveal__art" viewBox="0 0 200 200" aria-hidden="true">
+      <path d="M100 14C112 44 150 62 150 112C150 150 128 178 100 178C72 178 50 150 50 112C50 92 58 78 68 66C72 82 80 90 88 92C82 62 88 34 100 14Z" fill="#FF7A1A" />
+      <path d="M100 14C112 44 150 62 150 112C150 150 128 178 100 178C122 160 132 110 100 14Z" fill="#F2552C" />
+      <path d="M63 106C60 124 65 140 74 151" fill="none" stroke="#FFA95C" strokeWidth="7" strokeLinecap="round" />
+      <path d="M100 92C110 110 126 120 126 140C126 160 114 172 100 172C86 172 74 160 74 140C74 127 81 119 87 111C89 120 93 124 98 124C96 113 96 102 100 92Z" fill="#FFCD0A" />
+      <path d="M100 130C107 140 112 146 112 153C112 162 106 168 100 168C94 168 88 162 88 153C88 146 93 140 100 130Z" fill="#FFF0A6" />
+      {spark(160, 46, 15)}{spark(36, 62, 10)}{spark(168, 150, 8)}
+    </svg>
+  )
+}
+
 function BurnReveal({ calories }: { calories: number }) {
   return (
     <div className="burn-reveal">
-      <p className="burn-reveal__num">{calories.toLocaleString('en-IN')}</p>
+      <FlameArt />
+      <p className="burn-reveal__lead">Your body burns about</p>
+      <h1 className="burn-reveal__num">{calories.toLocaleString('en-IN')}</h1>
       <p className="burn-reveal__unit">calories a day</p>
     </div>
   )
@@ -312,6 +331,7 @@ const STEPS: Step[] = [
   {
     id: 'burn', section: 3,
     title: () => 'Your body burns about',
+    result: true,
     ready: () => true,
     body: a => <BurnReveal calories={burnWithPlan(a)} />,
   },
@@ -349,10 +369,7 @@ export default function Onboarding({ onExit, onDone }: { onExit: () => void; onD
     return inSec.length ? ((done + here) / inSec.length) * 100 : 0
   }
   const part = `Part ${step.section + 1} of ${SECTIONS.length}`
-  // Where the pill sits: the questions before this part, plus how far into this part
   const sizes = ([0, 1, 2, 3] as Section[]).map(s => steps.filter(x => x.section === s).length || 1)
-  const before = sizes.slice(0, step.section).reduce((n, x) => n + x, 0)
-  const at = (before + (fill(step.section) / 100) * sizes[step.section]) / sizes.reduce((n, x) => n + x, 0)
 
   const help = step.help?.(answers)
   return (
@@ -366,16 +383,11 @@ export default function Onboarding({ onExit, onDone }: { onExit: () => void; onD
               <div className="progress__fill" style={{ '--value': `${fill(s)}%` } as CSSProperties} />
             </div>
           ))}
-          {/* "3/4" rides on the bar at the current spot. It replaces the "Part 3 of 4" line. */}
-          <span className="progress__pill" aria-hidden="true"
-            style={{ left: `max(18px, calc((100% - ${(sizes.length - 1) * 6}px) * ${at} + ${step.section * 6}px))` }}>
-            {step.section + 1}/{SECTIONS.length}
-          </span>
         </div>
       </div>
-      <h1 className={`question__title${help ? '' : ' question__title--alone'}`}>{step.title(answers)}</h1>
-      {help && <p className="question__help">{help}</p>}
-      <div className="question__body">{step.body(answers, set)}</div>
+      {!step.result && <h1 className={`question__title${help ? '' : ' question__title--alone'}`}>{step.title(answers)}</h1>}
+      {!step.result && help && <p className="question__help">{help}</p>}
+      <div className={`question__body${step.result ? ' question__body--result' : ''}`}>{step.body(answers, set)}</div>
       <div className="question__footer">
         <button className="button" disabled={!step.ready(answers)} onClick={next}>Continue</button>
         {step.optional && <button className="text-button" onClick={next}>Skip for now</button>}

@@ -88,10 +88,10 @@ const inner = (raw: string) => raw.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s
     screen (a leaf is green, a carrot is orange, a full battery is green).
     Icons with no colour of their own follow the list order set in CSS. */
 const tone: Partial<Record<IconName, string>> = {
-  'flame': 'coral', 'person-simple-run': 'coral', 'bowl-food': 'coral', 'fish': 'coral', 'battery-empty': 'coral',
-  'carrot': 'orange',
-  'egg': 'amber', 'magic-wand': 'amber', 'battery-low': 'amber', 'calendar-check': 'amber',
-  'leaf': 'green', 'battery-medium': 'green', 'battery-full': 'green', 'soccer-ball': 'green',
+  'bowl-food': 'coral', 'fish': 'coral', 'battery-empty': 'coral',
+  'carrot': 'orange', 'flame': 'orange',
+  'egg': 'amber', 'office-chair': 'amber', 'magic-wand': 'amber', 'battery-low': 'amber', 'calendar-check': 'amber',
+  'leaf': 'green', 'person-simple-run': 'green', 'battery-medium': 'green', 'battery-full': 'green', 'soccer-ball': 'green',
   'plant': 'mint',
   'drop': 'sky', 'barbell': 'sky', 'gender-male': 'sky', 'cooking-pot': 'sky',
   'heartbeat': 'pink', 'gender-female': 'pink',
