@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import Wordmark, { type Look } from '../components/Wordmark'
 import bowl from '../assets/welcome/bowl.webp'
 import bottle from '../assets/welcome/bottle.webp'
@@ -6,53 +6,31 @@ import dumbbell from '../assets/welcome/dumbbell.webp'
 import flag from '../assets/welcome/flag.webp'
 
 /* The picture: what the app looks after, gathered in one group.
-   Each thing is placed by its centre in a 390 x 320 box, back to front. */
+   Each thing is placed by its centre in a 390 x 320 box, back to front.
+   They all burst out from the middle of the picture in one move; `at` staggers them slightly. */
+const CENTRE = { x: 205, y: 190 }
 const THINGS = [
-  { name: 'flag', src: flag, x: 237.7, y: 77.6, w: 101.2, turn: 4 },
-  { name: 'bottle', src: bottle, x: 310.3, y: 156.8, w: 92.4, turn: 6 },
-  { name: 'bowl', src: bowl, x: 215.7, y: 203, w: 184.8, turn: 0 },
-  { name: 'dumbbell', src: dumbbell, x: 105.7, y: 222.8, w: 165, turn: 6 },
-] as const
-type Thing = typeof THINGS[number]['name']
-
-/* He looks somewhere, and a moment later that thing appears there.
-   Times are ms after the screen opens. */
-const SCRIPT: { at: number; look?: Look; show?: Thing | 'words' }[] = [
-  { at: 120, look: 'down' }, { at: 300, show: 'bowl' },
-  { at: 720, look: 'left' }, { at: 880, show: 'dumbbell' },
-  { at: 1260, look: 'right' }, { at: 1420, show: 'bottle' },
-  { at: 1820, look: 'up' }, { at: 1980, show: 'flag' },
-  { at: 2520, look: 'ahead' }, { at: 2600, show: 'words' },
+  { name: 'flag', src: flag, x: 237.7, y: 77.6, w: 101.2, turn: 4, at: 330 },
+  { name: 'bottle', src: bottle, x: 310.3, y: 156.8, w: 92.4, turn: 6, at: 110 },
+  { name: 'bowl', src: bowl, x: 215.7, y: 203, w: 184.8, turn: 0, at: 0 },
+  { name: 'dumbbell', src: dumbbell, x: 105.7, y: 222.8, w: 165, turn: 6, at: 60 },
 ]
-const ALL = new Set<Thing | 'words'>(['bowl', 'dumbbell', 'bottle', 'flag', 'words'])
+/* The splash takes this long to clear enough to see through */
+const REVEAL = 260
 
 export default function Welcome({ onStart, onSignIn }: { onStart: () => void; onSignIn: () => void }) {
-  const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const [look, setLook] = useState<Look>('ahead')
-  const [shown, setShown] = useState<Set<Thing | 'words'>>(() => (reduce ? ALL : new Set()))
-  const [done, setDone] = useState(reduce)
-  const timers = useRef<number[]>([])
+  const [look, setLook] = useState<Look>('down')
+  const [settled, setSettled] = useState(false)
 
+  // He watches the picture burst out, then looks at you
   useEffect(() => {
-    if (reduce) return
-    timers.current = SCRIPT.map(step => window.setTimeout(() => {
-      if (step.look) setLook(step.look)
-      if (step.show) setShown(prev => new Set(prev).add(step.show!))
-      if (step.show === 'words') setDone(true)
-    }, step.at))
-    return () => timers.current.forEach(clearTimeout)
-  }, [reduce])
+    const t = window.setTimeout(() => { setLook('ahead'); setSettled(true) }, REVEAL + 1000)
+    return () => clearTimeout(t)
+  }, [])
 
-  // A tap before it has finished skips to the end
-  const skip = useCallback(() => {
-    if (done) return
-    timers.current.forEach(clearTimeout)
-    setShown(ALL); setLook('ahead'); setDone(true)
-  }, [done])
-
-  // Once everything is out, his eyes follow your finger
+  // After that his eyes follow your finger
   useEffect(() => {
-    if (!done || reduce) return
+    if (!settled || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     let back = 0
     const follow = (e: PointerEvent) => {
       const dx = e.clientX - window.innerWidth / 2, dy = e.clientY - 110
@@ -63,27 +41,29 @@ export default function Welcome({ onStart, onSignIn }: { onStart: () => void; on
     window.addEventListener('pointerdown', follow)
     window.addEventListener('pointermove', follow)
     return () => { window.removeEventListener('pointerdown', follow); window.removeEventListener('pointermove', follow); clearTimeout(back) }
-  }, [done, reduce])
+  }, [settled])
 
   return (
-    <main className="welcome" onPointerDown={skip}>
-      <div className="welcome__mark"><Wordmark look={look} idle={done} /></div>
+    <main className="welcome">
+      <div className="welcome__mark"><Wordmark look={look} idle={settled} /></div>
       <div className="welcome__art" aria-hidden="true">
         {THINGS.map(t => (
           <div
             key={t.name}
-            className={`welcome__thing welcome__thing--${t.name}${shown.has(t.name) ? ' is-in' : ''}`}
-            style={{ left: `${t.x / 3.9}%`, top: `${t.y / 3.2}%`, width: `${t.w / 3.9}%`, '--turn': `${t.turn}deg` } as CSSProperties}
+            className={`welcome__thing welcome__thing--${t.name}`}
+            style={{
+              left: `${t.x / 3.9}%`, top: `${t.y / 3.2}%`, width: `${t.w / 3.9}%`,
+              '--turn': `${t.turn}deg`, '--d': `${REVEAL + t.at}ms`,
+              '--from-x': `${(CENTRE.x - t.x) / 3.9}cqw`, '--from-y': `${(CENTRE.y - t.y) / 3.9}cqw`,
+            } as CSSProperties}
           >
             <div className="welcome__float"><img src={t.src} alt="" draggable={false} /></div>
           </div>
         ))}
       </div>
-      <div className={`welcome__words${shown.has('words') ? ' is-in' : ''}`}>
-        <h1 className="welcome__title">Welcome to Dig in</h1>
-        <p className="welcome__line">Stay on your plan, one day at a time</p>
-      </div>
-      <div className={`welcome__footer${shown.has('words') ? ' is-in' : ''}`}>
+      <h1 className="welcome__title">Welcome to Dig in</h1>
+      <p className="welcome__line">Stay on your plan, one day at a time</p>
+      <div className="welcome__footer">
         <button className="button" onClick={onStart}>Start my journey</button>
         <button className="button button--quiet welcome__second" onClick={onSignIn}>I already have an account</button>
         <p className="welcome__build">Test build {__BUILD__}</p>

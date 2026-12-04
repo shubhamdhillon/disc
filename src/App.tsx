@@ -57,6 +57,9 @@ export default function App() {
   signedInRef.current = signedInAs
   const afterSplash = useCallback(() => setScreen(signedInRef.current ? 'in' : 'welcome'), [])
   const toWelcome = useCallback(() => !signedInRef.current, [])
+  // The welcome screen is put under the splash as it leaves, so the splash can open onto it
+  const [under, setUnder] = useState(false)
+  const splashLeaving = useCallback((welcomeNext: boolean) => { if (welcomeNext) setUnder(true) }, [])
 
   async function needsInstall(): Promise<boolean> {
     if (isInstalled() || isDesktop()) return false
@@ -102,8 +105,8 @@ export default function App() {
   const app = (
     <div className="app" data-ground="charcoal">
       <StickerDefs />
-      {screen === 'splash' && <Splash onDone={afterSplash} toWelcome={toWelcome} />}
-      {screen === 'welcome' && <Welcome onStart={start} onSignIn={signIn} />}
+      {(screen === 'welcome' || (screen === 'splash' && under)) && <Welcome onStart={start} onSignIn={signIn} />}
+      {screen === 'splash' && <Splash onDone={afterSplash} onLeave={splashLeaving} toWelcome={toWelcome} />}
       {screen === 'install' && <Install onBack={() => setScreen('welcome')} />}
       {screen === 'setup' && (
         <Onboarding key={editing ?? 'all'} only={editing ?? undefined} onExit={() => setScreen('welcome')} onDone={a => { setAnswers(prev => ({ ...a, container: prev.container ?? a.container })); setEditing(null); setScreen('plan') }} />

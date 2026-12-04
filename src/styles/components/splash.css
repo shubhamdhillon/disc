@@ -1,31 +1,36 @@
-/* Splash: the name alone, eyes shut, then open. Then it travels to the welcome screen. */
+/* Splash: the name on flat lavender. It leaves by zooming through the name onto the welcome screen. */
 @layer components {
   .splash {
-    --splash-mark: 236px;
+    --splash-mark: 220px;
+    --wordmark-ink: var(--cream-50);
+    --wordmark-eye: #16131F;
 
     position: absolute;
     inset: 0;
+    z-index: 5;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--bg);
-    transition: opacity 280ms ease;
+    background: var(--hue-lavender);
+    overflow: hidden;
   }
-  .splash.is-fade { opacity: 0; }
+  .splash.is-fade { opacity: 0; transition: opacity 280ms ease; }
 
-  .splash__mark {
-    width: var(--splash-mark);
-    transition: transform 500ms cubic-bezier(.6, 0, .1, 1);
-    will-change: transform;
+  .splash__mark { width: var(--splash-mark); transform-origin: 50% 14%; will-change: transform, opacity; }
+
+  /* Pull back a touch, then rush straight through the gap between his eyes */
+  .splash.is-zoom { pointer-events: none; animation: splash-clear 520ms forwards; }
+  .splash.is-zoom .splash__mark { animation: splash-zoom 520ms forwards; }
+
+  @keyframes splash-zoom {
+    0% { transform: scale(1); opacity: 1; animation-timing-function: cubic-bezier(.4, 0, .6, 1); }
+    24% { transform: scale(.9); opacity: 1; animation-timing-function: cubic-bezier(.7, 0, .9, .5); }
+    55% { opacity: .8; }
+    82% { opacity: .12; }
+    100% { transform: scale(22); opacity: 0; }
   }
-
-  /* Exactly where the welcome screen puts the name. Never seen; only measured. */
-  .splash__landing {
-    position: absolute;
-    top: calc(env(safe-area-inset-top) + var(--welcome-top));
-    left: calc(50% - var(--welcome-mark) / 2);
-    width: var(--welcome-mark);
-    aspect-ratio: var(--wordmark-ratio);
-    visibility: hidden;
+  @keyframes splash-clear {
+    0%, 36% { background-color: var(--hue-lavender); }
+    100% { background-color: rgb(120 94 255 / 0); }
   }
 }

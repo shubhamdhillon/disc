@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import Wordmark from '../components/Wordmark'
 
 const SEEN_KEY = 'disc.splashSeen'
@@ -8,44 +8,37 @@ function hasSeenSplash() {
 }
 
 /*
-  Splash: the name is there from the first frame with his eyes shut.
-  A beat later they snap open and look at you. Then the name travels up to
-  where it sits on the welcome screen, where he starts looking around.
-  Returning visits get a short version.
+  Splash: the name alone on a flat lavender screen. His eyes open and hold.
+  Then the screen zooms straight through the name: it pulls back a touch,
+  rushes past, and the lavender clears to show the welcome screen already
+  waiting underneath. Returning visits get a shorter hold.
 */
-export default function Splash({ onDone, toWelcome }: { onDone: () => void; toWelcome: () => boolean }) {
+export default function Splash({ onDone, onLeave, toWelcome }:
+  { onDone: () => void; onLeave: (welcomeNext: boolean) => void; toWelcome: () => boolean }) {
   const [short] = useState(hasSeenSplash)
   const [shut, setShut] = useState(true)
-  const [leaving, setLeaving] = useState<'' | 'travel' | 'fade'>('')
-  const mark = useRef<HTMLDivElement>(null)
-  const landing = useRef<HTMLDivElement>(null)
+  const [leaving, setLeaving] = useState<'' | 'zoom' | 'fade'>('')
 
   useEffect(() => {
     try { localStorage.setItem(SEEN_KEY, '1') } catch { /* private mode: play full every time */ }
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const open = reduce ? 0 : short ? 180 : 520
-    const total = reduce ? 700 : short ? 620 : 1250
+    const open = reduce ? 0 : short ? 140 : 380
+    const total = reduce ? 700 : short ? 560 : 1150
     let done = 0
     const eyes = window.setTimeout(() => setShut(false), open)
     const leave = window.setTimeout(() => {
-      const from = mark.current, to = landing.current
-      const travel = !reduce && toWelcome() && !!from && !!to
-      if (travel) {
-        // Move and shrink the name onto the spot the welcome screen draws it
-        const dx = (to.offsetLeft + to.offsetWidth / 2) - (from.offsetLeft + from.offsetWidth / 2)
-        const dy = (to.offsetTop + to.offsetHeight / 2) - (from.offsetTop + from.offsetHeight / 2)
-        from.style.transform = `translate(${dx}px, ${dy}px) scale(${to.offsetWidth / from.offsetWidth})`
-      }
-      setLeaving(travel ? 'travel' : 'fade')
-      done = window.setTimeout(onDone, travel ? 520 : 280)
+      const welcomeNext = toWelcome()
+      onLeave(welcomeNext)
+      const zoom = welcomeNext && !reduce
+      setLeaving(zoom ? 'zoom' : 'fade')
+      done = window.setTimeout(onDone, zoom ? 560 : 300)
     }, total)
     return () => { clearTimeout(eyes); clearTimeout(leave); clearTimeout(done) }
-  }, [short, onDone, toWelcome])
+  }, [short, onDone, onLeave, toWelcome])
 
   return (
     <div className={`splash${leaving ? ` is-leaving is-${leaving}` : ''}`}>
-      <div className="splash__landing" ref={landing} />
-      <div className="splash__mark" ref={mark}><Wordmark shut={shut} idle={false} /></div>
+      <div className="splash__mark"><Wordmark shut={shut} idle={false} /></div>
     </div>
   )
 }
