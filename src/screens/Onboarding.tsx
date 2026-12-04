@@ -40,10 +40,10 @@ const one = <T extends string>(v: T | undefined) => (v ? [v] : [])
 const feetLabel = (inches: number) => `${Math.floor(inches / 12)}′ ${inches % 12}″`
 
 const goals: Option<Goal>[] = [
-  { value: 'lose', label: 'Lose fat', hint: 'Your weight comes down', icon: <I name="flame" /> },
-  { value: 'recomp', label: 'Lose fat and build muscle', hint: 'The scale moves slowly, the mirror moves more', icon: <I name="butterfly" /> },
-  { value: 'muscle', label: 'Build muscle', hint: 'Your weight goes up a little', icon: <I name="barbell" /> },
-  { value: 'steady', label: 'Stay fit', hint: 'Your weight holds where it is', icon: <I name="heartbeat" /> },
+  { value: 'lose', label: 'Lose fat', icon: <I name="flame" /> },
+  { value: 'recomp', label: 'Lose fat and build muscle', icon: <I name="butterfly" /> },
+  { value: 'muscle', label: 'Build muscle', icon: <I name="barbell" /> },
+  { value: 'steady', label: 'Stay fit', icon: <I name="heartbeat" /> },
 ]
 /** The typed-in numbers stand in when there is no uploaded plan to check. */
 const planChecks = (a: Answers) =>
@@ -199,9 +199,9 @@ const STEPS: Step[] = [
     body: (a, set) => (
       <OptionRows<Experience>
         options={[
-          { value: 'new', label: 'Just starting', hint: 'Less than six months', icon: <I name="battery-low" /> },
-          { value: 'back', label: 'On and off', hint: "I know my way around, I just don't stick", icon: <I name="battery-medium" /> },
-          { value: 'regular', label: 'Steadily', hint: 'A year or more without long breaks', icon: <I name="battery-full" /> },
+          { value: 'new', label: 'Under six months', icon: <I name="battery-low" /> },
+          { value: 'back', label: 'On and off', icon: <I name="battery-medium" /> },
+          { value: 'regular', label: 'Steadily for a year or more', icon: <I name="battery-full" /> },
         ]}
         selected={one(a.experience)}
         onPick={v => set({ experience: v })}
@@ -236,10 +236,10 @@ const STEPS: Step[] = [
       <>
         <OptionRows<Steps>
           options={[
-            { value: 'low', label: 'Not much', hint: 'Under 3,000 steps', icon: <I name="car-simple" /> },
-            { value: 'some', label: 'A bit', hint: '3,000 to 7,000 steps', icon: <I name="person-simple-walk" /> },
-            { value: 'good', label: 'Quite a lot', hint: '7,000 to 10,000 steps', icon: <I name="train-simple" /> },
-            { value: 'lots', label: 'Loads', hint: 'Over 10,000 steps', icon: <I name="sneaker-move" /> },
+            { value: 'low', label: 'Under 3,000 steps', icon: <I name="office-chair" /> },
+            { value: 'some', label: '3,000 to 7,000 steps', icon: <I name="footprints" /> },
+            { value: 'good', label: '7,000 to 10,000 steps', icon: <I name="sneaker-move" /> },
+            { value: 'lots', label: 'Over 10,000 steps', icon: <I name="person-simple-run" /> },
           ]}
           selected={one(a.steps)}
           onPick={v => set({ steps: v })}
