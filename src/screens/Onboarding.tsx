@@ -339,12 +339,6 @@ export default function Onboarding({ onExit, onDone }: { onExit: () => void; onD
     const here = step.section === sec ? 0.5 : 0
     return inSec.length ? ((done + here) / inSec.length) * 100 : 0
   }
-  // How much is left, in time. About eight seconds a question, longer for the plan upload.
-  const ahead = steps.slice(index)
-  const seconds = ahead.length * 8 + (ahead.some(s => s.id === 'my-source') ? 30 : 0)
-  const left = ahead.length === 1 ? 'Last question'
-    : seconds <= 45 ? 'Under a minute left'
-    : `About ${Math.ceil(seconds / 60)} min left`
   const part = `Part ${step.section + 1} of ${SECTIONS.length}`
 
   const help = step.help?.(answers)
@@ -352,18 +346,16 @@ export default function Onboarding({ onExit, onDone }: { onExit: () => void; onD
     <main className="question" key={step.id}>
       <div className="question__top">
         <BackButton onClick={back} />
-        <div className="progress" role="img" aria-label={`${part}, ${SECTIONS[step.section]}. ${left}.`}>
+        <div className="progress" role="img" aria-label={`${part}, ${SECTIONS[step.section]}`}>
           {([0, 1, 2, 3] as Section[]).map(s => (
-            <div key={s} className="progress__segment">
+            // Each part's bar is as long as its number of questions, so a short part looks short
+            <div key={s} className="progress__segment" style={{ flex: steps.filter(x => x.section === s).length || 1 }}>
               <div className="progress__fill" style={{ '--value': `${fill(s)}%` } as CSSProperties} />
             </div>
           ))}
         </div>
       </div>
-      <p className="question__section">
-        <span>{part} <i aria-hidden="true">·</i> {SECTIONS[step.section]}</span>
-        <span className="question__left">{left}</span>
-      </p>
+      <p className="question__section">{part} <i aria-hidden="true">·</i> {SECTIONS[step.section]}</p>
       <h1 className={`question__title${help ? '' : ' question__title--alone'}`}>{step.title(answers)}</h1>
       {help && <p className="question__help">{help}</p>}
       <div className="question__body">{step.body(answers, set)}</div>

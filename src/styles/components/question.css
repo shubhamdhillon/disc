@@ -42,16 +42,14 @@
   /* 44 x 44 tap area around the 22 px chevron */
   .back-button::after { content: ""; position: absolute; inset: -11px; }
 
-  /* Where you are and how much is left: "Part 2 of 4 · Your day" and "About 2 min left" */
+  /* Where you are: "Part 2 of 4 · Your day" */
   .question__section {
-    display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
     margin-bottom: var(--space-2);
     color: var(--label);
     font-size: var(--size-13);
     font-weight: var(--weight-heavy);
   }
   .question__section i { font-style: normal; opacity: .6; }
-  .question__left { flex: none; color: var(--text-muted); font-weight: var(--weight-regular); }
 
   .question__title {
     margin-bottom: var(--space-2);
