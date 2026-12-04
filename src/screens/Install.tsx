@@ -22,7 +22,7 @@ function OpenInSafari({ onBack }: { onBack: () => void }) {
       <div className="question__top"><BackButton onClick={onBack} /></div>
       <div className="install-art" aria-hidden="true">
         <i className="install-art__app" />
-        <i className="install-art__app install-art__app--disc"><span>D</span></i>
+        <img className="install-art__app install-art__app--disc" src="/pwa-192.png" alt="" />
         <i className="install-art__app" />
         <i className="install-art__app" />
       </div>
@@ -51,7 +51,7 @@ export default function Install({ onBack }: { onBack: () => void }) {
 
       <div className="install-art" aria-hidden="true">
         <i className="install-art__app" />
-        <i className="install-art__app install-art__app--disc"><span>D</span></i>
+        <img className="install-art__app install-art__app--disc" src="/pwa-192.png" alt="" />
         <i className="install-art__app" />
         <i className="install-art__app" />
       </div>

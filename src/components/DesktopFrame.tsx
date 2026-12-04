@@ -16,7 +16,7 @@ export default function DesktopFrame({ children }: { children: ReactNode }) {
     <div className="desk">
       <div className="desk__phone">{children}</div>
       <aside className="desk__side">
-        <p className="desk__mark" aria-hidden="true">D</p>
+        <img className="desk__mark" src="/pwa-192.png" alt="" />
         <h2 className="desk__title">Dig In is made for your phone</h2>
         <p className="desk__text">You can try it right here. To use it day to day, scan this and add it to your home screen.</p>
         {qr && <img className="desk__qr" src={qr} alt={`QR code for ${link}`} width={140} height={140} />}

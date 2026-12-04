@@ -20,11 +20,7 @@
   }
   .desk__phone .app { position: absolute; inset: 0; }
   .desk__side { width: 260px; color: var(--text); }
-  .desk__mark {
-    width: 56px; height: 56px; display: grid; place-items: center;
-    font-family: var(--font-logo); font-size: 40px; line-height: 1;
-    color: var(--brand); transform: rotate(90deg);
-  }
+  .desk__mark { width: 56px; height: 56px; display: block; border-radius: 13px; }
   .desk__title { margin-top: 18px; font-size: var(--size-28); font-weight: var(--weight-black); line-height: 1.15; }
   .desk__text { margin-top: 10px; color: var(--text-muted); font-size: var(--size-15); font-weight: var(--weight-bold); line-height: 1.5; }
   .desk__qr { margin-top: 22px; border-radius: 16px; display: block; }
