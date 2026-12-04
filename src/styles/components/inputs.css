@@ -17,7 +17,7 @@
     padding: 12px 18px 12px 22px;
     border-radius: 15px;
     background: var(--row-bg);
-    box-shadow: inset 0 0 0 2px var(--row-ring), inset 0 0 0 1px var(--key-line);
+    box-shadow: inset 0 0 0 2px var(--row-ring), inset 0 0 0 1px var(--key-line), var(--lift);
     text-align: left;
     transition: transform var(--dur-press) var(--ease-press), background 120ms;
   }
@@ -87,7 +87,7 @@
   /* Two-way switch, e.g. cm / feet & inches */
   .segmented {
     display: flex; gap: 4px; padding: 4px; margin-bottom: 16px;
-    border-radius: var(--radius-pill); background: var(--key-face);
+    border-radius: var(--radius-pill); background: var(--key-face); box-shadow: var(--lift);
   }
   .segmented button {
     flex: 1; height: 38px; border-radius: var(--radius-pill);
@@ -115,7 +115,7 @@
     height: var(--wheel-row);
     border-radius: 14px;
     background: var(--key-face);
-    box-shadow: inset 0 0 0 1px var(--key-line);
+    box-shadow: inset 0 0 0 1px var(--key-line), var(--lift);
   }
   .wheel__scroll {
     position: relative;
@@ -204,7 +204,7 @@
 
   /* What the app understood: the same four cards every time */
   .plan-cards { display: grid; gap: 12px; }
-  .plan-card { padding: 16px 18px 18px; border-radius: 18px; background: var(--key-face); box-shadow: inset 0 0 0 1px var(--key-line); }
+  .plan-card { padding: 16px 18px 18px; border-radius: 18px; background: var(--key-face); box-shadow: inset 0 0 0 1px var(--key-line), var(--lift); }
   .plan-card__head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
   .plan-card__head h2 { color: var(--text-muted); font-size: var(--size-15); font-weight: var(--weight-semibold); }
   .plan-card__head h2 span { margin-left: 8px; color: var(--text); }
