@@ -27,6 +27,11 @@
     --purple-500: #6550EE;
     --purple-700: #4A33C7;
     --purple-950: #24223A;
+    /* Soft lavender from Phantom, 4 Dec: button, progress, choice outline */
+    --lav-400: #AA9BF9;
+    --lav-500: #9D8CF6;
+    --lav-700: #6E5BD6;
+    --lav-ink: #1B1240;
 
     /* Answer icons: five colours used in order, plus true colours for real things */
     --hue-coral: #FF9473;
@@ -46,7 +51,7 @@
     --coral-600: #B8483C;
 
     /* Charcoal ground */
-    --char-950: #16171C;
+    --char-950: #1C1A1F;   /* ground, warm dark grey like Greg */
     --char-900: #1E2027;
     --char-850: #252731;
     --char-800: #30333F;

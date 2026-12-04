@@ -32,26 +32,26 @@
 
     /* Go forward: Continue, progress, done.
        Lit from above: a lighter top, a thin bright top edge, a darker edge below. */
-    --action: var(--purple-400);
-    --action-low: var(--purple-500);
-    --action-lip: var(--purple-700);
-    --on-action: #fff;
-    --action-edge: rgb(255 255 255 / 0.38);
+    --action: var(--lav-400);
+    --action-low: var(--lav-500);
+    --action-lip: var(--lav-700);
+    --on-action: var(--lav-ink);
+    --action-edge: rgb(255 255 255 / 0.45);
 
     /* Setup answers: quiet cards. One step above the ground,
        no rim, no edge, so a list of five stays calm. */
-    --key-face: #1D1E24;
+    --key-face: #2C2A30;
     --key-edge: var(--char-800);
     --hint: var(--grey-500);
     --rule: var(--char-850);
 
-    /* Your choice: a purple outline and a faint purple fill */
-    --choice: var(--purple-350);
-    --choice-surface: var(--purple-950);
-    --choice-lip: var(--purple-700);
-    --choice-fill: var(--purple-400);
-    --on-choice: #fff;
-    --label: var(--purple-300);
+    /* Your choice: an outline in the button's lavender, the row itself stays as it is (his call, 4 Dec) */
+    --choice: var(--lav-400);
+    --choice-surface: var(--key-face);
+    --choice-lip: var(--lav-700);
+    --choice-fill: var(--lav-400);
+    --on-choice: var(--lav-ink);
+    --label: var(--lav-400);
 
     /* Answer icons, one colour each, in this order */
     --icon-1: var(--hue-coral);

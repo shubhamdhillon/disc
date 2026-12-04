@@ -63,8 +63,7 @@ const STEPS: Step[] = [
   // ── Your goal ────────────────────────────────────────
   {
     id: 'goal', section: 0,
-    title: () => 'Where do you want to go?',
-    help: () => "Pick a direction. We'll work out the numbers.",
+    title: () => 'Where are you headed?',
     ready: a => !!a.goal,
     body: (a, set) => <OptionRows options={goals} selected={one(a.goal)} onPick={v => set({ goal: v })} />,
   },

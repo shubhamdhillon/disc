@@ -7,7 +7,7 @@
     /* Bottom: just clear of the home bar. When the keyboard is open,
        --keyboard-pad lifts the button to sit right on top of it. */
     --question-bottom: var(--keyboard-pad, max(20px, calc(env(safe-area-inset-bottom) + 6px)));
-    padding: max(62px, calc(env(safe-area-inset-top) + 20px)) 22px 0;
+    padding: max(62px, calc(env(safe-area-inset-top) + 20px)) 24px 0;
   }
 
   .question__top {
@@ -45,6 +45,7 @@
   /* Where you are: "Part 2 of 4 · Your day" */
   .question__section {
     margin-bottom: var(--space-2);
+    text-align: center;
     color: var(--label);
     font-size: var(--size-13);
     font-weight: var(--weight-heavy);
@@ -53,16 +54,18 @@
 
   .question__title {
     margin-bottom: var(--space-2);
-    font-size: var(--size-30);
-    font-weight: var(--weight-black);
-    line-height: 1.12;
+    font-size: var(--size-28);
+    font-weight: var(--weight-heavy);
+    line-height: 1.15;
+    text-align: center;
     letter-spacing: -0.012em;
   }
 
-  .question__title--alone { margin-bottom: var(--space-6); }
+  .question__title--alone { margin-bottom: 28px; }
 
   .question__help {
     margin-bottom: var(--space-6);
+    text-align: center;
     color: var(--text-muted);
     font-size: var(--size-16);
     font-weight: var(--weight-regular);
