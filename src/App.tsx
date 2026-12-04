@@ -56,6 +56,7 @@ export default function App() {
   const signedInRef = useRef(signedInAs)
   signedInRef.current = signedInAs
   const afterSplash = useCallback(() => setScreen(signedInRef.current ? 'in' : 'welcome'), [])
+  const toWelcome = useCallback(() => !signedInRef.current, [])
 
   async function needsInstall(): Promise<boolean> {
     if (isInstalled() || isDesktop()) return false
@@ -101,7 +102,7 @@ export default function App() {
   const app = (
     <div className="app" data-ground="charcoal">
       <StickerDefs />
-      {screen === 'splash' && <Splash onDone={afterSplash} />}
+      {screen === 'splash' && <Splash onDone={afterSplash} toWelcome={toWelcome} />}
       {screen === 'welcome' && <Welcome onStart={start} onSignIn={signIn} />}
       {screen === 'install' && <Install onBack={() => setScreen('welcome')} />}
       {screen === 'setup' && (

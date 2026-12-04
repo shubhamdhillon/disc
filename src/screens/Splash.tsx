@@ -1,73 +1,57 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { Sticker, type StickerName } from '../components/Stickers'
+import { useEffect, useRef, useState } from 'react'
+import Mark, { TIE } from '../components/Mark'
 
 const SEEN_KEY = 'disc.splashSeen'
-
-/* Where each food lands on the bowl's rim (px, relative to the bowl), when it falls, and its tumble */
-const FOODS: { name: StickerName; size: number; x: number; y: number; delay: number; from: number; to: number }[] = [
-  { name: 'tomato', size: 44, x: 2, y: -10, delay: 550, from: -40, to: -12 },
-  { name: 'lemon', size: 36, x: 46, y: -6, delay: 700, from: 30, to: 8 },
-  { name: 'leaf', size: 48, x: 20, y: -20, delay: 850, from: -70, to: -28 },
-]
 
 function hasSeenSplash() {
   try { return localStorage.getItem(SEEN_KEY) === '1' } catch { return false }
 }
 
-export default function Splash({ onDone }: { onDone: () => void }) {
+/*
+  Splash: he ties the band on, then looks at you.
+  Eyes shut → the band whips across → the tails snap out → it pulls tight
+  and the eyes open → the name comes up → one blink.
+  Then the mark itself travels up to where it sits on the welcome screen,
+  so the two screens feel like one move. Returning visits get a short version.
+*/
+export default function Splash({ onDone, toWelcome }: { onDone: () => void; toWelcome: () => boolean }) {
   const [short] = useState(hasSeenSplash)
-  const [leaving, setLeaving] = useState(false)
-  const restRef = useRef<HTMLSpanElement>(null)
-  const [restWidth, setRestWidth] = useState(0)
-
-  // "isc" slides out to its natural width; measure it once the logo font is in
-  useLayoutEffect(() => {
-    let alive = true
-    document.fonts.ready.then(() => {
-      if (alive && restRef.current) setRestWidth(restRef.current.offsetWidth)
-    })
-    return () => { alive = false }
-  }, [])
+  const [leaving, setLeaving] = useState<'' | 'travel' | 'fade'>('')
+  const mark = useRef<HTMLDivElement>(null)
+  const landing = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     try { localStorage.setItem(SEEN_KEY, '1') } catch { /* private mode: play full every time */ }
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const total = reduce ? 900 : short ? 1500 : 2900
-    const leave = setTimeout(() => setLeaving(true), total)
-    const done = setTimeout(onDone, total + 280)
+    const total = reduce ? 900 : short ? 800 : 1950
+    let done = 0
+    const leave = window.setTimeout(() => {
+      const from = mark.current, to = landing.current
+      const travel = !reduce && toWelcome() && !!from && !!to
+      if (travel) {
+        // Move and shrink the mark onto the spot the welcome screen draws it
+        const dx = (to.offsetLeft + to.offsetWidth / 2) - (from.offsetLeft + from.offsetWidth / 2)
+        const dy = (to.offsetTop + to.offsetHeight / 2) - (from.offsetTop + from.offsetHeight / 2)
+        from.style.transform = `translate(${dx}px, ${dy}px) scale(${to.offsetWidth / from.offsetWidth})`
+      }
+      setLeaving(travel ? 'travel' : 'fade')
+      done = window.setTimeout(onDone, travel ? 480 : 280)
+    }, total)
     return () => { clearTimeout(leave); clearTimeout(done) }
-  }, [short, onDone])
+  }, [short, onDone, toWelcome])
 
   return (
     <div
-      className={`splash${short ? ' splash--short' : ''}${leaving ? ' is-leaving' : ''}`}
-      style={{ '--rest-width': `${restWidth}px` } as CSSProperties}
+      className={`splash${short ? ' splash--short' : ''}${leaving ? ` is-leaving is-${leaving}` : ''}`}
+      style={{ '--word-at': `${TIE.done}ms` } as React.CSSProperties}
       role="img"
-      aria-label="Disc. Discipline, kept steady."
+      aria-label="Dig In"
     >
-      <div className="splash__word">
-        <div className="splash__drop">
-          <div className="splash__bob">
-            <div className="splash__items">
-              {FOODS.map(f => (
-                <div
-                  key={f.name}
-                  className="splash__item"
-                  style={{
-                    '--s': `${f.size}px`, '--x': `${f.x}px`, '--y': `${f.y}px`,
-                    '--t': `${f.delay}ms`, '--r0': `${f.from}deg`, '--r1': `${f.to}deg`,
-                  } as CSSProperties}
-                >
-                  <Sticker name={f.name} />
-                </div>
-              ))}
-            </div>
-            <span className="splash__bowl">D</span>
-          </div>
-        </div>
-        <div className="splash__rest"><span ref={restRef}>isc</span></div>
+      <div className="splash__landing" ref={landing} />
+      <div className="splash__mark" ref={mark}>
+        <Mark play={short ? 'on' : 'tie'} />
       </div>
-      <p className="splash__tag">Discipline, kept steady.</p>
+      <p className="splash__word"><span>Dig In</span></p>
     </div>
   )
 }

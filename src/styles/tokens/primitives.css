@@ -72,7 +72,7 @@
     --sage-400: #9DB0A3;
 
     /* Type */
-    --font-sans: "Nunito", system-ui, sans-serif;
+    --font-sans: "Nunito Sans", system-ui, sans-serif;
     --font-display: "Anton", "Impact", sans-serif;   /* big headings */
     --font-logo: "Gasoek One", sans-serif;            /* the Disc logo only */
     --weight-regular: 400;
