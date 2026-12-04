@@ -4,12 +4,12 @@ import { Chips, OptionRows, toggle, type Option } from '../components/inputs/Opt
 import Wheel, { range } from '../components/inputs/Wheel'
 import Stepper from '../components/inputs/Stepper'
 import PlanUpload from '../components/PlanUpload'
-import BurnCard from '../components/BurnCard'
 import { I } from '../components/icons'
 import {
   loadAnswers, saveAnswers, type Answers, type Experience, type Goal, type Health, type Sex, type Steps, type Workday,
 } from '../onboarding/answers'
-import { checkPlan, headline } from '../onboarding/planCheck'
+import { checkPlan, headline, withPlanTraining } from '../onboarding/planCheck'
+import { maintenance } from '../onboarding/plan'
 import PlanCheck from '../components/PlanCheck'
 
 /* Setup questions for a journey. One question per screen, answers kept on the phone,
@@ -45,6 +45,19 @@ const goals: Option<Goal>[] = [
   { value: 'muscle', label: 'Build muscle', icon: <I name="barbell" /> },
   { value: 'steady', label: 'Stay fit', icon: <I name="heartbeat" /> },
 ]
+/** What they burn on a usual day, with the training their plan sets. Shown once, on its own screen. */
+const burnWithPlan = (a: Answers) =>
+  Math.round(maintenance(withPlanTraining(a, a.planDetail ?? { meals: [], rules: [], workout: [] })) / 10) * 10
+
+function BurnReveal({ calories }: { calories: number }) {
+  return (
+    <div className="burn-reveal">
+      <p className="burn-reveal__num">{calories.toLocaleString('en-IN')}</p>
+      <p className="burn-reveal__unit">calories a day</p>
+    </div>
+  )
+}
+
 /** The typed-in numbers stand in when there is no uploaded plan to check. */
 const planChecks = (a: Answers) =>
   checkPlan(a, a.planDetail ?? { meals: [], rules: [], workout: [] }, { calories: a.myCalories, protein: a.myProtein })
@@ -70,7 +83,6 @@ const STEPS: Step[] = [
   {
     id: 'date', section: 0, optional: true,
     title: () => 'Got a date in mind?',
-    help: () => 'A wedding, a trip, a birthday. Skip it if not.',
     ready: a => !!a.byDate,
     body: (a, set) => (
       <input
@@ -86,7 +98,6 @@ const STEPS: Step[] = [
   {
     id: 'times', section: 1,
     title: () => 'When does your day start and end?',
-    help: () => 'Roughly is fine.',
     ready: () => true,
     body: (a, set) => (
       <div className="wheels">
@@ -98,7 +109,6 @@ const STEPS: Step[] = [
   {
     id: 'work', section: 1,
     title: () => 'When are you at work?',
-    help: () => 'Or college, or whatever fills your day.',
     ready: () => true,
     body: (a, set) => (
       <div className="wheels">
@@ -110,7 +120,6 @@ const STEPS: Step[] = [
   {
     id: 'gym-time', section: 1,
     title: () => 'When do you usually train?',
-    help: () => 'Roughly is fine.',
     ready: () => true,
     body: (a, set) => (
       <div className="wheels">
@@ -149,7 +158,6 @@ const STEPS: Step[] = [
   {
     id: 'body', section: 2,
     title: () => 'Your height and weight',
-    help: () => 'Roughly is fine.',
     ready: () => true,
     body: (a, set) => (
       <>
@@ -166,7 +174,6 @@ const STEPS: Step[] = [
             : <Wheel key="cm" label="Height" values={range(140, 210)} value={a.height} format={v => `${v} cm`} onChange={v => set({ height: v })} />}
           <Wheel label="Weight" values={range(35, 180)} value={a.weight} format={v => `${v} kg`} onChange={v => set({ weight: v })} />
         </div>
-        <BurnCard a={a} step="body" />
       </>
     ),
   },
@@ -223,14 +230,12 @@ const STEPS: Step[] = [
         selected={one(a.workday)}
         onPick={v => set({ workday: v })}
       />
-      <BurnCard a={a} step="workday" />
       </>
     ),
   },
   {
     id: 'steps', section: 2,
     title: () => 'How much do you walk on a usual day?',
-    help: () => "Not sure? Your phone's Health app has it.",
     ready: a => !!a.steps,
     body: (a, set) => (
       <>
@@ -245,7 +250,6 @@ const STEPS: Step[] = [
           selected={one(a.steps)}
           onPick={v => set({ steps: v })}
         />
-        <BurnCard a={a} step="steps" />
       </>
     ),
   },
@@ -306,9 +310,14 @@ const STEPS: Step[] = [
     ),
   },
   {
+    id: 'burn', section: 3,
+    title: () => 'Your body burns about',
+    ready: () => true,
+    body: a => <BurnReveal calories={burnWithPlan(a)} />,
+  },
+  {
     id: 'check', section: 3,
     title: a => headline(planChecks(a)),
-    help: () => 'We checked your plan against your body and your goal.',
     ready: () => true,
     body: (a, set) => <PlanCheck checks={planChecks(a)} calories={a.myCalories} onUse={n => set({ myCalories: n })} />,
   },
@@ -340,6 +349,10 @@ export default function Onboarding({ onExit, onDone }: { onExit: () => void; onD
     return inSec.length ? ((done + here) / inSec.length) * 100 : 0
   }
   const part = `Part ${step.section + 1} of ${SECTIONS.length}`
+  // Where the pill sits: the questions before this part, plus how far into this part
+  const sizes = ([0, 1, 2, 3] as Section[]).map(s => steps.filter(x => x.section === s).length || 1)
+  const before = sizes.slice(0, step.section).reduce((n, x) => n + x, 0)
+  const at = (before + (fill(step.section) / 100) * sizes[step.section]) / sizes.reduce((n, x) => n + x, 0)
 
   const help = step.help?.(answers)
   return (
@@ -349,13 +362,17 @@ export default function Onboarding({ onExit, onDone }: { onExit: () => void; onD
         <div className="progress" role="img" aria-label={`${part}, ${SECTIONS[step.section]}`}>
           {([0, 1, 2, 3] as Section[]).map(s => (
             // Each part's bar is as long as its number of questions, so a short part looks short
-            <div key={s} className="progress__segment" style={{ flex: steps.filter(x => x.section === s).length || 1 }}>
+            <div key={s} className="progress__segment" style={{ flex: sizes[s] }}>
               <div className="progress__fill" style={{ '--value': `${fill(s)}%` } as CSSProperties} />
             </div>
           ))}
+          {/* "3/4" rides on the bar at the current spot. It replaces the "Part 3 of 4" line. */}
+          <span className="progress__pill" aria-hidden="true"
+            style={{ left: `max(18px, calc((100% - ${(sizes.length - 1) * 6}px) * ${at} + ${step.section * 6}px))` }}>
+            {step.section + 1}/{SECTIONS.length}
+          </span>
         </div>
       </div>
-      <p className="question__section">{part} <i aria-hidden="true">·</i> {SECTIONS[step.section]}</p>
       <h1 className={`question__title${help ? '' : ' question__title--alone'}`}>{step.title(answers)}</h1>
       {help && <p className="question__help">{help}</p>}
       <div className="question__body">{step.body(answers, set)}</div>

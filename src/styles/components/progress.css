@@ -4,9 +4,25 @@
     --progress-track: var(--track);
     --progress-height: 8px;
 
+    position: relative;
     display: flex;
     flex: 1;
     gap: 6px;
+  }
+
+  .progress__pill {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    padding: 3px 8px;
+    border-radius: 8px;
+    background: var(--progress-fill);
+    color: var(--on-action);
+    font-size: var(--size-12);
+    font-weight: var(--weight-heavy);
+    line-height: 1.2;
+    white-space: nowrap;
+    transition: left var(--dur-fill) var(--ease-fill);
   }
 
   .progress__segment {

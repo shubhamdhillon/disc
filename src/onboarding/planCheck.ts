@@ -45,7 +45,7 @@ export function targetCalories(a: Answers, pace: Pace): { calories: number; floo
 }
 
 /** The plan's own workout week tells us how much they train. Failing that, the days they typed. */
-function withPlanTraining(a: Answers, plan: PlanDetail): Answers {
+export function withPlanTraining(a: Answers, plan: PlanDetail): Answers {
   const days = plan.workout.length === 7 ? plan.workout.filter(d => !d.rest).length : a.myWorkoutDays
   if (days === undefined) return a
   return { ...a, workouts: days === 0 ? 'none' : days <= 2 ? 'some' : days <= 4 ? 'regular' : 'lots' }

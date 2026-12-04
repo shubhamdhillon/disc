@@ -206,6 +206,11 @@
   .answer-note b { color: var(--text); font-weight: var(--weight-bold); }
 
   /* Live number: what you burn, worked out from answers so far */
+  /* The burn number, once, on its own screen */
+  .burn-reveal { margin-top: 24px; }
+  .burn-reveal__num { font-size: 64px; font-weight: var(--weight-black); line-height: 1; letter-spacing: -0.02em; color: var(--text); }
+  .burn-reveal__unit { margin-top: 8px; color: var(--text-muted); font-size: var(--size-17); }
+
   .burn {
     display: flex; align-items: center; gap: 14px;
     margin-top: var(--space-5); padding: 14px 18px;
