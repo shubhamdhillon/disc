@@ -34,15 +34,16 @@
     --lav-ink: #1B1240;
 
     /* Answer icons: five colours used in order, plus true colours for real things */
-    --hue-coral: #FF9473;
-    --hue-lavender: #B7A6FF;
-    --hue-sky: #7CC8FF;
-    --hue-pink: #FF85AB;
-    --hue-amber: #FFC062;
+    /* Icon colours: mid-tone and fully saturated, like Greg (4 Dec). Pastels looked washed out. */
+    --hue-coral: #F2552C;
+    --hue-lavender: #785EFF;
+    --hue-sky: #2297F8;
+    --hue-pink: #E5484D;
+    --hue-amber: #F5A524;
     /* For things with a colour of their own */
-    --hue-orange: #FF8A2B;
-    --hue-green: #6FD67E;
-    --hue-mint: #4FD1B0;
+    --hue-orange: #FF7A1A;
+    --hue-green: #2FB344;
+    --hue-mint: #1AB18E;
 
     /* Coral: something went wrong */
     --coral-200: #FFB3AA;
