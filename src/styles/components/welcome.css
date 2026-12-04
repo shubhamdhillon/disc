@@ -1,6 +1,6 @@
 @layer components {
   .welcome {
-    --doodle-stroke: #3A3D4C;
+    --doodle-stroke: var(--doodle);
 
     position: relative;
     display: flex;

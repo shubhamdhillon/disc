@@ -9,7 +9,7 @@
 
   html, body, #root { height: 100%; }
   html, body { overflow: hidden; }
-  html { background: var(--char-950); }
+  html { background: var(--bg); }
 
   /* iPhone home-screen apps (iOS 26 and later) lay the page out shorter than
      the screen by the status-bar height (WebKit bug 301108), which left a

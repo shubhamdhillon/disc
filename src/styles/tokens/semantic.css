@@ -55,6 +55,15 @@
     --on-choice: var(--lav-ink);
     --label: var(--lav-400);
 
+    /* Lines and empty states inside containers */
+    --line-strong: #3A373F;   /* dashed drop box, day ring */
+    --box-line: #4A4750;      /* empty tick box */
+    --thumb-bg: #050406;
+    --doodle: #3A3D4C;
+    --art-page: #18171A;      /* reading-page illustration */
+    --art-page-line: #2E2C33;
+    --art-bar: #34323A;
+
     /* Answer icons, one colour each, in this order */
     --icon-1: var(--hue-coral);
     --icon-2: var(--hue-lavender);
@@ -72,5 +81,55 @@
     --error-lip: var(--coral-600);
     --error-text: var(--coral-300);
     --error-ink: var(--coral-200);
+  }
+
+  /*
+    Light theme (4 Dec). Follows the phone's own setting.
+    Same structure as dark: a light grey ground, white containers with a hairline.
+    The pale lavender is too faint on white, so action and choice use the deeper lavender.
+  */
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]),
+    :root:not([data-theme="dark"]) [data-ground] {
+      color-scheme: light;
+      --bg: #F4F3F7;
+      --surface: #FFFFFF;
+      --surface-border: #E6E4EB;
+      --surface-lip: #D9D6E0;
+      --track: #E3E1E9;
+      --text: #141217;
+      --text-muted: #6B6875;
+      --hint: #8A8794;
+      --rule: #E6E4EB;
+
+      --action: var(--hue-lavender);
+      --action-low: #6A4FF2;
+      --action-lip: #4A33C7;
+      --on-action: #FFFFFF;
+      --action-edge: rgb(255 255 255 / 0.25);
+
+      --key-face: #FFFFFF;
+      --key-line: #E6E4EB;
+      --key-chip: #F1EFF5;
+      --key-edge: #E6E4EB;
+
+      --choice: var(--hue-lavender);
+      --choice-fill: var(--hue-lavender);
+      --on-choice: #FFFFFF;
+      --label: #6550EE;
+
+      --live: #6550EE;
+      --live-tint: rgb(120 94 255 / 0.10);
+      --error-text: #C23A2C;
+      --error-ink: #9E2B1F;
+
+      --line-strong: #CFCBD8;
+      --box-line: #C4C0CE;
+      --thumb-bg: #ECEAF1;
+      --doodle: #D6D3DE;
+      --art-page: #FFFFFF;
+      --art-page-line: #E2DFE8;
+      --art-bar: #E9E6EF;
+    }
   }
 }

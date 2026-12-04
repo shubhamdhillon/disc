@@ -118,15 +118,15 @@ export function PlanReading({ a, set, go }: { a: Answers; set: Set; go: Go }) {
   return (
     <div className="reading" aria-live="polite">
       <svg className="reading__art" viewBox="0 0 160 190" aria-hidden="true">
-        <rect x="22" y="14" width="116" height="156" rx="16" fill="#18171A" />
-        <rect x="22" y="14" width="116" height="156" rx="16" fill="none" stroke="#2E2C33" strokeWidth="2" />
+        <rect x="22" y="14" width="116" height="156" rx="16" style={{ fill: 'var(--art-page)' }} />
+        <rect x="22" y="14" width="116" height="156" rx="16" fill="none" style={{ stroke: 'var(--art-page-line)' }} strokeWidth="2" />
         {[40, 62, 84, 106, 128].map((y, i) => (
           <g key={y}>
             <circle cx="42" cy={y + 5} r="5" fill={['#FF7A1A', '#785EFF', '#2297F8', '#2FB344', '#F0428A'][i]} />
-            <rect x="56" y={y} width={[58, 44, 64, 38, 52][i]} height="10" rx="5" fill="#34323A" />
+            <rect x="56" y={y} width={[58, 44, 64, 38, 52][i]} height="10" rx="5" style={{ fill: 'var(--art-bar)' }} />
           </g>
         ))}
-        <rect className="reading__scan" x="14" y="20" width="132" height="6" rx="3" fill="#AA9BF9" />
+        <rect className="reading__scan" x="14" y="20" width="132" height="6" rx="3" style={{ fill: 'var(--action)' }} />
         <path className="reading__spark" d="M146 6Q146 18 158 18Q146 18 146 30Q146 18 134 18Q146 18 146 6Z" fill="#FFD84D" />
         <path className="reading__spark reading__spark--late" d="M12 150Q12 158 20 158Q12 158 12 166Q12 158 4 158Q12 158 12 150Z" fill="#FFD84D" />
       </svg>
