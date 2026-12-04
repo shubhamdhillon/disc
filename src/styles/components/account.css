@@ -2,23 +2,24 @@
    Same order as the welcome screen: the picture owns the top, then the title, one line, the button. */
 @layer components {
   .account { display: flex; flex-direction: column; }
-  .account__stage { flex: 1; display: grid; place-items: center; padding: 24px 0 8px; }
+  .account__stage { flex: 1; min-height: 0; display: grid; place-items: center; padding: 24px 0 8px; }
   .account__title { font-size: 32px; font-weight: var(--weight-black); line-height: 1.08; letter-spacing: -.02em; text-align: center; }
   .account__sub { margin-top: 10px; text-align: center; font-size: 16px; font-weight: var(--weight-semibold); color: var(--text-muted); }
-  .account__footer { margin-top: 28px; }
+  /* Clear of the home bar, like every other screen's button */
+  .account__footer { margin-top: 28px; padding-bottom: var(--question-bottom); }
   .account__footer .button { --button-height: 54px; font-size: var(--size-16); }
 
   /* Welcome back: he rises out of a faint glow that sits behind his lower half */
-  .hello { position: relative; width: 300px; height: 330px; display: flex; justify-content: center; align-items: flex-end; }
+  .hello { position: relative; width: 340px; max-width: 100%; height: 330px; display: flex; justify-content: center; align-items: flex-end; }
   .hello__glow {
     position: absolute; left: 50%; bottom: 10px; width: 360px; height: 200px; transform: translateX(-50%);
     background: radial-gradient(closest-side, rgb(120 94 255 / .22), rgb(120 94 255 / .07) 55%, rgb(120 94 255 / 0));
   }
   .hello__him {
-    position: relative; width: 250px; opacity: 0; will-change: transform;
+    position: relative; width: 338px; flex: none; opacity: 0; will-change: transform;
     -webkit-mask: linear-gradient(180deg, #000 58%, #0000 94%); mask: linear-gradient(180deg, #000 58%, #0000 94%);
   }
-  .hello__him svg, .peek svg { display: block; width: 100%; height: auto; }
+  .hello__him svg, .peek svg { display: block; width: 100%; height: auto; overflow: visible; }
 
   /* Save your plan: a card of their plan, another behind it, him peeking over the corner */
   .save-card { position: relative; width: min(300px, 100%); margin-top: 64px; }
