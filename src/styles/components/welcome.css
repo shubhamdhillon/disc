@@ -24,15 +24,15 @@
   .welcome__thing { position: absolute; transform: translate(-50%, -50%) rotate(var(--turn)); }
   .welcome__thing img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
 
-  /* Each thing arrives in its own way, then drifts a little so the picture stays alive */
-  .welcome__thing img { animation: var(--arrive) var(--arrive-ms, 560ms) var(--d) both; }
-  .welcome__float { animation: welcome-float var(--float-ms, 3.6s) calc(var(--d) + 700ms) ease-in-out infinite alternate; }
-  .welcome__thing--bowl { --arrive: welcome-drop; --arrive-ms: 620ms; --float-ms: 4.2s; }
-  .welcome__thing--bottle { --arrive: welcome-pop; --float-ms: 3.4s; }
-  .welcome__thing--dumbbell { --arrive: welcome-roll; --arrive-ms: 700ms; --float-ms: 3.9s; }
-  .welcome__thing--flag { --arrive: welcome-plant; --arrive-ms: 760ms; --float-ms: 3.1s; }
-  .welcome__thing--flag img { transform-origin: 30% 100%; }
-  .welcome__thing--bottle img { transform-origin: 30% 90%; }
+  /* Each thing pops in where he is looking, then drifts a little so the picture stays alive */
+  .welcome__thing img { opacity: 0; transform: scale(.3) rotate(-14deg); transform-origin: 50% 70%; }
+  .welcome__thing.is-in img { animation: welcome-pop 520ms cubic-bezier(.3, 1.5, .5, 1) forwards; }
+  .welcome__thing--flag.is-in img { animation: welcome-plant 760ms forwards; transform-origin: 30% 100%; }
+  .welcome__thing.is-in .welcome__float { animation: welcome-float var(--float-ms, 3.6s) 700ms ease-in-out infinite alternate; }
+  .welcome__thing--bowl { --float-ms: 4.2s; }
+  .welcome__thing--bottle { --float-ms: 3.4s; }
+  .welcome__thing--dumbbell { --float-ms: 3.9s; }
+  .welcome__thing--flag { --float-ms: 3.1s; }
 
   .welcome__title {
     margin-top: 26px;
@@ -49,36 +49,33 @@
   /* Testing aid: which version is on the phone. Remove before launch. */
   .welcome__build { margin-top: 10px; text-align: center; color: var(--surface-border); font-size: 11px; font-weight: var(--weight-bold); }
 
-  /* Words and buttons rise in after the picture */
-  .welcome__in { opacity: 0; translate: 0 12px; animation: welcome-rise 500ms var(--d, 0ms) cubic-bezier(.16, 1, .3, 1) forwards; }
+  /* Words and buttons rise in once he looks back at you */
+  .welcome__words, .welcome__footer { opacity: 0; translate: 0 12px; transition: opacity 420ms ease, translate 520ms cubic-bezier(.16, 1, .3, 1); }
+  .welcome__footer { transition-delay: 120ms; }
+  .welcome__words.is-in, .welcome__footer.is-in { opacity: 1; translate: 0 0; }
+  .welcome__words { display: flex; flex-direction: column; align-items: center; }
 
   @media (prefers-reduced-motion: reduce) {
-    .welcome__in, .welcome__thing img, .welcome__float { animation: none; opacity: 1; translate: none; }
+    .welcome__thing img { opacity: 1; transform: none; }
+    .welcome__thing.is-in img, .welcome__thing.is-in .welcome__float { animation: none; }
+    .welcome__words, .welcome__footer { transition: none; }
   }
 
   @keyframes welcome-rise { to { opacity: 1; translate: 0 0; } }
   @keyframes welcome-float { from { transform: translateY(-2.5px); } to { transform: translateY(3px); } }
-  @keyframes welcome-drop {
-    0% { opacity: 0; transform: translateY(-70px) scale(.86); animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
-    55% { opacity: 1; transform: translateY(0) scale(1.06, .92); }
-    78% { transform: translateY(-7px) scale(.98, 1.03); }
-    100% { transform: none; }
-  }
+
+
+
   @keyframes welcome-pop {
-    0% { opacity: 0; transform: translateY(46px) rotate(-18deg) scale(.6); }
-    60% { opacity: 1; transform: translateY(-6px) rotate(5deg) scale(1.05); }
-    100% { transform: none; }
-  }
-  @keyframes welcome-roll {
-    0% { opacity: 0; transform: translateX(-150px) rotate(-120deg); animation-timing-function: cubic-bezier(.2, .7, .3, 1); }
-    70% { opacity: 1; transform: translateX(8px) rotate(6deg); }
-    100% { transform: none; }
+    0% { opacity: 0; transform: scale(.3) rotate(-14deg); }
+    35% { opacity: 1; }
+    100% { opacity: 1; transform: none; }
   }
   @keyframes welcome-plant {
     0% { opacity: 0; transform: translateY(-64px) rotate(-10deg); animation-timing-function: cubic-bezier(.5, 0, .9, .5); }
     42% { opacity: 1; transform: translateY(0) rotate(9deg); }
     62% { transform: rotate(-6deg); }
     80% { transform: rotate(3deg); }
-    100% { transform: none; }
+    100% { opacity: 1; transform: none; }
   }
 }

@@ -8,13 +8,14 @@ function hasSeenSplash() {
 }
 
 /*
-  Splash: the name alone, like the first screen of any app with a mascot.
-  The letters come in, his eyes open, he blinks. Then the name itself travels
-  up to where it sits on the welcome screen, so the two screens feel like one move.
+  Splash: the name is there from the first frame with his eyes shut.
+  A beat later they snap open and look at you. Then the name travels up to
+  where it sits on the welcome screen, where he starts looking around.
   Returning visits get a short version.
 */
 export default function Splash({ onDone, toWelcome }: { onDone: () => void; toWelcome: () => boolean }) {
   const [short] = useState(hasSeenSplash)
+  const [shut, setShut] = useState(true)
   const [leaving, setLeaving] = useState<'' | 'travel' | 'fade'>('')
   const mark = useRef<HTMLDivElement>(null)
   const landing = useRef<HTMLDivElement>(null)
@@ -22,8 +23,10 @@ export default function Splash({ onDone, toWelcome }: { onDone: () => void; toWe
   useEffect(() => {
     try { localStorage.setItem(SEEN_KEY, '1') } catch { /* private mode: play full every time */ }
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const total = reduce ? 800 : short ? 700 : 1650
+    const open = reduce ? 0 : short ? 180 : 520
+    const total = reduce ? 700 : short ? 620 : 1250
     let done = 0
+    const eyes = window.setTimeout(() => setShut(false), open)
     const leave = window.setTimeout(() => {
       const from = mark.current, to = landing.current
       const travel = !reduce && toWelcome() && !!from && !!to
@@ -34,15 +37,15 @@ export default function Splash({ onDone, toWelcome }: { onDone: () => void; toWe
         from.style.transform = `translate(${dx}px, ${dy}px) scale(${to.offsetWidth / from.offsetWidth})`
       }
       setLeaving(travel ? 'travel' : 'fade')
-      done = window.setTimeout(onDone, travel ? 540 : 280)
+      done = window.setTimeout(onDone, travel ? 520 : 280)
     }, total)
-    return () => { clearTimeout(leave); clearTimeout(done) }
+    return () => { clearTimeout(eyes); clearTimeout(leave); clearTimeout(done) }
   }, [short, onDone, toWelcome])
 
   return (
-    <div className={`splash${short ? ' splash--short' : ''}${leaving ? ` is-leaving is-${leaving}` : ''}`}>
+    <div className={`splash${leaving ? ` is-leaving is-${leaving}` : ''}`}>
       <div className="splash__landing" ref={landing} />
-      <div className="splash__mark" ref={mark}><Wordmark /></div>
+      <div className="splash__mark" ref={mark}><Wordmark shut={shut} idle={false} /></div>
     </div>
   )
 }
