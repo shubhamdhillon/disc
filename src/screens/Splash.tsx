@@ -8,7 +8,8 @@ function hasSeenSplash() {
 }
 
 /*
-  Splash: the name alone on a flat lavender screen. His eyes open and hold.
+  Splash: the name alone on a flat lavender screen. He is asleep (flat eyes),
+  then wakes into his locked-in face and holds.
   Then the screen zooms straight through the name: it pulls back a touch,
   rushes past, and the lavender clears to show the welcome screen already
   waiting underneath. Returning visits get a shorter hold.
@@ -38,7 +39,7 @@ export default function Splash({ onDone, onLeave, toWelcome }:
 
   return (
     <div className={`splash${leaving ? ` is-leaving is-${leaving}` : ''}`}>
-      <div className="splash__mark"><Wordmark shut={shut} idle={false} /></div>
+      <div className="splash__mark"><Wordmark mood={shut ? 'sleepy' : 'locked'} idle={false} /></div>
     </div>
   )
 }

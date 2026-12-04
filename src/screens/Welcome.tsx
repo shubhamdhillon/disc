@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import Wordmark, { type Look } from '../components/Wordmark'
+import Wordmark, { type Look, type Mood } from '../components/Wordmark'
 import bowl from '../assets/welcome/bowl.webp'
 import bottle from '../assets/welcome/bottle.webp'
 import dumbbell from '../assets/welcome/dumbbell.webp'
@@ -19,13 +19,21 @@ const THINGS = [
 const REVEAL = 260
 
 export default function Welcome({ onStart, onSignIn }: { onStart: () => void; onSignIn: () => void }) {
-  const [look, setLook] = useState<Look>('down')
+  const [mood, setMood] = useState<Mood>('locked')
+  const [look, setLook] = useState<Look>('ahead')
   const [settled, setSettled] = useState(false)
 
-  // He watches the picture burst out, then looks at you
+  // Wide-eyed as the picture bursts out, back to locked in as it settles,
+  // then one glance down at the button so you know where to go
   useEffect(() => {
-    const t = window.setTimeout(() => { setLook('ahead'); setSettled(true) }, REVEAL + 1000)
-    return () => clearTimeout(t)
+    const at = (ms: number, f: () => void) => window.setTimeout(f, ms)
+    const t = [
+      at(REVEAL, () => setMood('wow')),
+      at(REVEAL + 820, () => setMood('locked')),
+      at(REVEAL + 1900, () => setLook('down')),
+      at(REVEAL + 2650, () => { setLook('ahead'); setSettled(true) }),
+    ]
+    return () => t.forEach(clearTimeout)
   }, [])
 
   // After that his eyes follow your finger
@@ -45,7 +53,7 @@ export default function Welcome({ onStart, onSignIn }: { onStart: () => void; on
 
   return (
     <main className="welcome">
-      <div className="welcome__mark"><Wordmark look={look} idle={settled} /></div>
+      <div className="welcome__mark"><Wordmark mood={mood} look={look} idle={settled} /></div>
       <div className="welcome__art" aria-hidden="true">
         {THINGS.map(t => (
           <div

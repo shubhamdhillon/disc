@@ -1,34 +1,12 @@
 /* The Dig In name (components/Wordmark.tsx). Size it by setting the width of whatever holds it.
-   Where the eyes look moves them (translate). Shutting and blinking squash them (scale).
-   The two are separate properties so a blink never undoes a look. */
+   His eyes are moved by the component itself, so any face can turn into any other. */
 @layer components {
   :root {
     /* Shared by the splash and the welcome screen so the name lands on the same spot */
     --welcome-mark: 126px;
     --welcome-top: 62px;
-    --wordmark-ratio: 1.8952;
   }
   .wordmark { display: block; width: 100%; height: auto; overflow: visible; }
   .wordmark__letters { fill: var(--wordmark-ink, var(--text)); }
-  .wordmark__eye {
-    fill: var(--wordmark-eye, var(--hue-lavender));
-    transform-box: fill-box;
-    transform-origin: 50% 100%;
-    translate: var(--eye-x, 0) var(--eye-y, 0);
-    transition: translate 200ms cubic-bezier(.3, 1.4, .5, 1), scale 140ms cubic-bezier(.3, 1.8, .5, 1);
-  }
-  .wordmark[data-look="down"]  { --eye-x: 0px;  --eye-y: 8px; }
-  .wordmark[data-look="left"]  { --eye-x: -7px; --eye-y: 5px; }
-  .wordmark[data-look="right"] { --eye-x: 11px; --eye-y: 5px; }
-  .wordmark[data-look="up"]    { --eye-x: 7px;  --eye-y: -8px; }
-  .wordmark[data-shut] .wordmark__eye { scale: 1 .1; transition-duration: 200ms, 90ms; }
-  .wordmark[data-idle] .wordmark__eye { animation: wordmark-blink 5.2s 1.4s infinite; }
-  @keyframes wordmark-blink {
-    0%, 93%, 100% { scale: 1 1; }
-    96% { scale: 1 .1; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .wordmark__eye { transition: none; }
-    .wordmark[data-idle] .wordmark__eye { animation: none; }
-  }
+  .wordmark__eye { fill: var(--wordmark-eye, var(--hue-lavender)); }
 }
