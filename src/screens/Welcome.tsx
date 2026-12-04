@@ -69,9 +69,9 @@ export default function Welcome({ onStart, onSignIn }: { onStart: () => void; on
           </div>
         ))}
       </div>
-      <h1 className="welcome__title">Give your goal a finish date</h1>
-      <p className="welcome__line">Dig in plans your food and training, then stays with you every day until you get there.</p>
       <div className="welcome__footer">
+        <p className="welcome__eyebrow">Your food and training, planned and kept</p>
+        <h1 className="welcome__title">Give your goal a finish date</h1>
         <button className="button" onClick={onStart}>Start my journey</button>
         <button className="button button--quiet welcome__second" onClick={onSignIn}>I already have an account</button>
         <p className="welcome__build">Test build {__BUILD__}</p>
