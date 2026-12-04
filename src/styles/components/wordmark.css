@@ -1,0 +1,22 @@
+/* The Dig In name (components/Wordmark.tsx). Size it by setting the width of whatever holds it. */
+@layer components {
+  :root {
+    /* Shared by the splash and the welcome screen so the name lands on the same spot */
+    --welcome-mark: 126px;
+    --welcome-top: 62px;
+    --wordmark-ratio: 1.8952;
+  }
+  .wordmark { display: block; width: 100%; height: auto; overflow: visible; }
+  .wordmark__letters { fill: var(--wordmark-ink, var(--text)); }
+  .wordmark__eye {
+    fill: var(--wordmark-eye, var(--hue-lavender));
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: wordmark-blink 5.2s 1.6s infinite;
+  }
+  @keyframes wordmark-blink {
+    0%, 93%, 100% { transform: none; }
+    96% { transform: scaleY(.12); }
+  }
+  @media (prefers-reduced-motion: reduce) { .wordmark__eye { animation: none; } }
+}

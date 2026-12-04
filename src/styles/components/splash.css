@@ -1,17 +1,15 @@
 /*
-  Splash: the mark ties its band on (drawn in components/Mark.tsx),
-  the name rises under it, then the mark travels to its place on the
-  welcome screen. .splash--short is the quick version for returning visits.
+  Splash: the name alone. His eyes open, he blinks, then the name travels
+  to its place on the welcome screen. .splash--short is the quick version
+  for returning visits.
 */
 @layer components {
   .splash {
-    --splash-mark: 232px;
-    --splash-word: var(--text);
+    --splash-mark: 236px;
 
     position: absolute;
     inset: 0;
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
     background: var(--bg);
@@ -21,42 +19,31 @@
 
   .splash__mark {
     width: var(--splash-mark);
-    transition: transform 460ms cubic-bezier(.6, 0, .1, 1);
+    transition: transform 520ms cubic-bezier(.6, 0, .1, 1);
     will-change: transform;
   }
+  .splash__mark .wordmark__letters { animation: splash-in 380ms cubic-bezier(.16, 1, .3, 1) both; }
+  .splash__mark .wordmark__eye {
+    animation: splash-eye 420ms 420ms cubic-bezier(.3, 1.6, .5, 1) both, wordmark-blink 5.2s 1250ms infinite;
+  }
 
-  /* Exactly where the welcome screen puts its mark. Never seen; only measured. */
+  /* Exactly where the welcome screen puts the name. Never seen; only measured. */
   .splash__landing {
     position: absolute;
     top: calc(env(safe-area-inset-top) + var(--welcome-top));
     left: calc(50% - var(--welcome-mark) / 2);
     width: var(--welcome-mark);
-    aspect-ratio: 172 / 108;
+    aspect-ratio: var(--wordmark-ratio);
     visibility: hidden;
   }
 
-  .splash__word {
-    margin-top: 24px;
-    overflow: hidden;
-    font-size: 44px;
-    font-weight: var(--weight-black);
-    letter-spacing: -.02em;
-    line-height: 1.15;
-    color: var(--splash-word);
-    transition: opacity 140ms ease;
-  }
-  .splash__word span {
-    display: block;
-    transform: translateY(108%);
-    animation: splash-rise 420ms var(--word-at) cubic-bezier(.16, 1, .3, 1) forwards;
-  }
-  .splash.is-travel .splash__word { opacity: 0; }
-
-  .splash--short .splash__word span { animation: none; transform: none; }
+  .splash--short .splash__mark .wordmark__letters { animation: none; }
+  .splash--short .splash__mark .wordmark__eye { animation: wordmark-blink 5.2s -4.75s infinite; }
 
   @media (prefers-reduced-motion: reduce) {
-    .splash__word span { animation: none; transform: none; }
+    .splash__mark .wordmark__letters, .splash__mark .wordmark__eye { animation: none; }
   }
 
-  @keyframes splash-rise { to { transform: none; } }
+  @keyframes splash-in { from { opacity: 0; transform: translateY(10px); } }
+  @keyframes splash-eye { from { transform: scaleY(0); } }
 }
