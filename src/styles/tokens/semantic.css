@@ -40,7 +40,9 @@
 
     /* Setup answers: quiet cards. One step above the ground,
        no rim, no edge, so a list of five stays calm. */
-    --key-face: #2C2A30;
+    --key-face: #18171A;
+    --key-line: #262429;   /* hairline around containers on the black ground */
+    --key-chip: #26242A;   /* small things inside a container: tags, day circles */
     --key-edge: var(--char-800);
     --hint: var(--grey-500);
     --rule: var(--char-850);
