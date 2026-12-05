@@ -173,8 +173,8 @@ export function MealSheet({ ctx, dayKey, mealId, onClose, onAte, onUnmark, onEls
 
 /* ---------- Workout options (hold) ---------- */
 
-export function WorkoutSheet({ ctx, dayKey, onClose, onSkip, onExcuse, onUndo }: {
-  ctx: Ctx; dayKey: string; onClose: () => void; onSkip: () => void; onExcuse: () => void; onUndo: () => void
+export function WorkoutSheet({ ctx, dayKey, onClose, onDone, onSkip, onExcuse, onUndo }: {
+  ctx: Ctx; dayKey: string; onClose: () => void; onDone: () => void; onSkip: () => void; onExcuse: () => void; onUndo: () => void
 }) {
   const e = evalDay(ctx, dayKey)
   const w = e.log.workout
@@ -190,11 +190,12 @@ export function WorkoutSheet({ ctx, dayKey, onClose, onSkip, onExcuse, onUndo }:
     )
   }
   return (
-    <Sheet onClose={onClose} label="Not going today?">
-      <SheetHead icon={<Art name="barbell" color="#F2552C" size={40} />} title="Not going today?" line="One missed session won't cost you muscle." />
-      <SheetButton kind="main" onClick={onSkip}>Skip it today</SheetButton>
-      <SheetButton onClick={onExcuse}>I'm not feeling well</SheetButton>
-      <SheetButton kind="quiet" onClick={onClose}>Cancel</SheetButton>
+    <Sheet onClose={onClose} label={name}>
+      <SheetHead icon={<Art name="barbell" color="#F2552C" size={40} />} title={name}
+        line={e.plan.workout ? `Planned for ${fmtTime(e.plan.workout.time)}` : 'An extra session'} />
+      <SheetButton kind="main" onClick={onDone}>I trained</SheetButton>
+      <SheetButton onClick={onSkip}>Skip it today</SheetButton>
+      <SheetButton kind="quiet" onClick={onExcuse}>I'm not feeling well</SheetButton>
     </Sheet>
   )
 }

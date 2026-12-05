@@ -316,3 +316,5 @@
     .tile:active, .sq, .drop-water { transition: none; }
   }
 }
+
+.nowrap { white-space: nowrap; }

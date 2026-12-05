@@ -2,9 +2,9 @@
 import { Art, WaterDrop } from './Art'
 import { useHold } from './useHold'
 import { WeekStrip } from './Week'
-import { catOf } from './food'
+import { catOf, SIZES } from './food'
 import { fmtTime, MEAL_COLOR, shortName, type MealPlan } from './plan'
-import { mondayOf, type MealLog } from './log'
+import { mondayOf, type Extra, type MealLog } from './log'
 import { dayName, evalDay, evalWeek, fmtShortDate, header, owedWorkout, type Ctx } from './score'
 
 export interface TodayActions {
@@ -17,6 +17,7 @@ export interface TodayActions {
   dayTap: (key: string) => void
   exitFill: () => void
   openJourney: () => void
+  extraOpen: (index: number) => void
 }
 
 
@@ -84,7 +85,38 @@ export function TodayView({ ctx, viewKey, fill, justLit, act }: {
           />
         ))}
       </div>
+
+      {log.extras.length > 0 && (
+        <>
+          <div className="section-head">
+            <h2>Extras</h2>
+            <span>Off plan</span>
+          </div>
+          <div className="meals meals--2">
+            {log.extras.map((x, i) => (
+              <ExtraTile key={`${x.at}-${i}`} x={x} wide={log.extras.length % 2 === 1 && i === log.extras.length - 1} onOpen={() => act.extraOpen(i)} />
+            ))}
+          </div>
+        </>
+      )}
     </div>
+  )
+}
+
+/** Short size words that fit a tile next to the time. */
+const TILE_SIZE = ['A little', 'Normal', 'A lot'] as const
+
+/** Food on top of the plan. Never lights up; tap or hold to remove it. */
+function ExtraTile({ x, wide, onOpen }: { x: Extra; wide: boolean; onOpen: () => void }) {
+  const hold = useHold(onOpen, onOpen)
+  const c = catOf(x.cat)
+  return (
+    <button className={`tile hold ${wide ? 'tile--wide' : ''}`} style={{ '--c': c.color } as React.CSSProperties}
+      aria-label={`Extra, ${c.label}, ${SIZES[x.size].label.toLowerCase()}, at ${fmtTime(x.at % 1440)}`} {...hold}>
+      <span className="tile__icon"><Art name={c.icon} color={c.color} /></span>
+      <b className="tile__name">{c.label}</b>
+      <span className="tile__sub tile__sub--warm">{TILE_SIZE[x.size]} · <span className="nowrap">{fmtTime(x.at % 1440)}</span></span>
+    </button>
   )
 }
 

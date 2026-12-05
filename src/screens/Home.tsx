@@ -13,8 +13,8 @@ import {
   DaySheet, FoodSheet, MealSheet, NightSheet, PlusSheet, RestSheet, WalkSheet, WaterSheet, WeekSheet, WorkoutSheet,
 } from '../today/sheets'
 import { Sheet, SheetButton, SheetHead } from '../today/Sheet'
-import { catOf, kcalOf } from '../today/food'
-import { MEAL_COLOR, shortName } from '../today/plan'
+import { catOf, kcalOf, SIZES } from '../today/food'
+import { fmtTime, MEAL_COLOR, shortName } from '../today/plan'
 import {
   addDays, dayLog, loadJournal, minutesNow, saveJournal, todayKey, withDay,
   type DayLog, type FoodCat, type Journal, type Size,
@@ -33,6 +33,7 @@ type SheetState =
   | { kind: 'walk'; key: string }
   | { kind: 'plus' }
   | { kind: 'night'; key: string; mealId?: string }
+  | { kind: 'extra'; key: string; index: number }
 
 interface ToastMsg { text: string; icon?: ArtName; color?: string; water?: number }
 interface Toast extends ToastMsg { undo?: () => void; id: number }
@@ -229,6 +230,7 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
     dayTap: (key: string) => setSheet({ kind: 'day', key }),
     exitFill: () => navigate('back', () => setFillKey(null)),
     openJourney: () => navigate('forward', () => setTab('journey')),
+    extraOpen: (index: number) => setSheet({ kind: 'extra', key: viewKey, index }),
   }
 
   /* The night question, and the morning after. Only when nothing else is open. */
@@ -260,12 +262,12 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
     const [one] = ctx.coach.bottleWord
     return [
       { target: '.weekcard', radius: 26, title: 'Your week', line: 'Each square is a day. Tap one to see how it went.' },
-      { target: '.meals .tile', radius: 22, title: 'Your meals', line: 'Tap a meal once you\'ve eaten it. Hold it if you had something else.' },
+      { target: '.meals .tile', radius: 22, title: 'Your meals', line: 'Ate it? Tap it. Hold a meal for more options.' },
       e.plan.workout
-        ? { target: '.pair .tile:first-child', radius: 22, title: 'Your workout', line: 'Tap when you\'ve trained. Hold it if you\'re skipping.' }
+        ? { target: '.pair .tile:first-child', radius: 22, title: 'Your workout', line: 'Trained? Tap it. Hold it for more options.' }
         : { target: '.pair .tile:first-child', radius: 22, title: 'Rest days', line: 'No gym today. Tap it if you feel like training.' },
-      { target: '.pair .tile:nth-child(2)', radius: 22, title: 'Water', line: `Tap for each ${one} you drink. Hold to take one back.` },
-      { target: '.nav__add', radius: 30, title: 'Something extra?', line: 'Ate off plan, or thinking about it? Start here.' },
+      { target: '.pair .tile:nth-child(2)', radius: 22, title: 'Water', line: `Tap it every time you finish a ${one}.` },
+      { target: '.nav__add', radius: 30, title: 'Ate something extra?', line: 'Add it here. You can also ask before you eat.' },
     ]
   }
 
@@ -305,6 +307,7 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
           )
         }
         return <WorkoutSheet ctx={ctx} dayKey={sheet.key} onClose={close}
+          onDone={() => { workoutSet(sheet.key, 'done', `${workoutName(sheet.key)} done`); close() }}
           onSkip={() => { workoutSet(sheet.key, 'skip', `${workoutName(sheet.key)} skipped`); close() }}
           onExcuse={() => { workoutSet(sheet.key, 'excused', 'Marked as not feeling well'); close() }}
           onUndo={() => { workoutSet(sheet.key, null); close() }} />
@@ -332,6 +335,22 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
           onLog={min => { change(sheet.key, d => ({ ...d, walks: [...d.walks, { min, at: at() }] }), { text: `${min} min walk logged`, icon: 'sneaker-move', color: '#1AB18E' }); close() }} />
       case 'plus':
         return <PlusSheet onClose={close} onExtra={() => setSheet({ kind: 'food', key: today, mode: 'extra' })} onAsk={() => setSheet({ kind: 'food', key: today, mode: 'ask' })} />
+      case 'extra': {
+        const x = dayLog(j, sheet.key).extras[sheet.index]
+        if (!x) return null
+        const c = catOf(x.cat)
+        return (
+          <Sheet onClose={close} label={c.label}>
+            <SheetHead icon={<Art name={c.icon} color={c.color} size={40} />} title={c.label}
+              line={`${SIZES[x.size].label}, logged at ${fmtTime(x.at % 1440)}.`} />
+            <SheetButton kind="main" onClick={() => {
+              change(sheet.key, d => ({ ...d, extras: d.extras.filter((_, k) => k !== sheet.index) }), { text: 'Extra removed', icon: c.icon, color: c.color })
+              close()
+            }}>Remove it</SheetButton>
+            <SheetButton kind="quiet" onClick={close}>Keep it</SheetButton>
+          </Sheet>
+        )
+      }
       case 'night': {
         const key = sheet.key, id = sheet.mealId
         return <NightSheet ctx={ctx} dayKey={key} mealId={id} onClose={() => { dismiss(key, id ?? 'workout'); close() }}
