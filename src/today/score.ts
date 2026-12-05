@@ -4,7 +4,7 @@
   Spec: claude/transformation-app-today-spec.md in the project.
 */
 import type { Answers } from '../onboarding/answers'
-import { coachOf, dayPlan, DAY_NAME, type Coach, type DayPlan, type Weekday } from './plan'
+import { coachOf, dayPlan, DAY_NAME, shortName, type Coach, type DayPlan, type Weekday } from './plan'
 import { addDays, dateOf, daysBetween, dayLog, mondayOf, weekdayOf, type DayLog, type Journal } from './log'
 import { catOf } from './food'
 
@@ -187,7 +187,7 @@ export function owedWorkout(ctx: Ctx): { key: string; name: string } | null {
 
 /* Words */
 /** "Dinner" reads as "dinner" inside a sentence; names like "Meal 3" stay as written. */
-export const lower = (name: string) => /^(breakfast|lunch|snack|dinner|brunch|supper)$/i.test(name) ? name.toLowerCase() : name
+export const lower = (raw: string) => { const name = shortName(raw); return /^(breakfast|lunch|snack|dinner|brunch|supper)$/i.test(name) ? name.toLowerCase() : name }
 
 export const dayName = (key: string) => DAY_NAME[weekdayOf(key)]
 export const fmtDate = (key: string) => dateOf(key).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
@@ -290,7 +290,7 @@ export function header(ctx: Ctx): Header {
         return { big: 'Good to see you', small: 'Your plan\'s still here. Let\'s pick it up.' }
       }
     }
-    return { big: 'Good morning', small: next ? `${next.name} first. One meal at a time.` : 'One meal at a time.' }
+    return { big: 'Good morning', small: next ? `${shortName(next.name)} first. One meal at a time.` : 'One meal at a time.' }
   }
   if (todayE.anyLogged && projectToday(ctx) <= 0.35) return { big: 'A harder day', small: 'It happens. Keep the rest on plan.' }
   const workoutSettled = !todayE.plan.workout || ['done', 'excused'].includes(todayE.log.workout?.status ?? '')

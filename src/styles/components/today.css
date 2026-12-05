@@ -71,6 +71,8 @@
   .sq--off { background: #221F19; }
   .sq--before { opacity: 0.35; }
   .sq--today { box-shadow: inset 0 0 0 2px var(--lav); }
+  /* Today already has a result but can still change: a thin ring outside it says "still today" */
+  .sq--today.sq--full, .sq--today.sq--part, .sq--today.sq--off { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--lav); }
   .sq--sm.sq--today { box-shadow: inset 0 0 0 1.5px var(--lav); }
   .sq__dash { display: block; width: 10px; height: 3px; border-radius: 2px; background: rgba(244, 241, 234, 0.28); }
   .sq--sm .sq__dash { width: 6px; height: 2px; }
@@ -144,9 +146,37 @@
   .section-head span { font-size: 13px; font-weight: 800; color: var(--t3); }
   .hold-hint { font-size: 13px; font-weight: 700; color: var(--t3); text-align: center; margin-top: 14px; }
 
-  /* First use: the tile to tap breathes gently and says what to do, until the first tap */
-  .tile.is-teach { box-shadow: inset 0 0 0 1.5px rgba(170, 155, 249, 0.8); animation: teach-pulse 2.2s ease-in-out infinite; }
-  @keyframes teach-pulse { 0%, 100% { box-shadow: inset 0 0 0 1.5px rgba(170, 155, 249, 0.8); } 50% { box-shadow: inset 0 0 0 1.5px rgba(170, 155, 249, 0.2); } }
+  /* First visit: the tour. Everything dims and blurs except one part, with a card beside it. */
+  .tour { position: absolute; inset: 0; z-index: 30; }
+  .tour__catch { position: absolute; inset: 0; }
+  .tour__dim {
+    position: absolute; inset: 0; background: rgba(5, 4, 6, 0.62);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    animation: fade-in 240ms ease;
+  }
+  .tour__ring {
+    position: absolute; pointer-events: none;
+    box-shadow: 0 0 0 2px rgba(170, 155, 249, 0.9), 0 0 24px rgba(170, 155, 249, 0.35);
+    transition: left 260ms var(--ease-press), top 260ms var(--ease-press), width 260ms var(--ease-press), height 260ms var(--ease-press);
+  }
+  .tour__card {
+    position: absolute; left: 16px; right: 16px;
+    background: #1F1E24; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 22px;
+    padding: 18px 18px 14px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+    animation: tour-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.1);
+  }
+  .tour__arrow { position: absolute; width: 14px; height: 14px; background: #1F1E24; transform: rotate(45deg); }
+  .tour__arrow.is-up { top: -7px; border-left: 1px solid rgba(255, 255, 255, 0.08); border-top: 1px solid rgba(255, 255, 255, 0.08); }
+  .tour__arrow.is-down { bottom: -7px; border-right: 1px solid rgba(255, 255, 255, 0.08); border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+  .tour__title { font-size: 18px; font-weight: 900; }
+  .tour__line { font-size: 15px; font-weight: 700; color: var(--t2); margin-top: 4px; line-height: 1.4; }
+  .tour__foot { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+  .tour__dots { display: flex; gap: 5px; margin-right: auto; }
+  .tour__dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(244, 241, 234, 0.2); transition: width 200ms, background 200ms; }
+  .tour__dots i.is-on { width: 16px; background: var(--lav); }
+  .tour__skip { color: var(--t2); font-weight: 800; font-size: 15px; padding: 9px 10px; }
+  .tour__next { background: var(--lav); color: var(--on-action); font-weight: 900; font-size: 15px; padding: 10px 20px; border-radius: 999px; }
+  @keyframes tour-in { from { opacity: 0; transform: translateY(6px); } }
 
   /* Nav: Home and Journey flat, the plus a raised coin between them */
   /* Nav: one row of 64px above the home indicator. Home, the coin and Journey share a centre line:
@@ -281,7 +311,8 @@
 
   @media (prefers-reduced-motion: reduce) {
     .sheets.is-closing .sheet, .sheets.is-closing .sheet-scrim { transition: none !important; }
-    .tile.just-lit, .tile.just-lit::before, .tile.just-lit::after, .sheet, .sheet-scrim, .toast, .tile.is-teach { animation: none; }
+    .tile.just-lit, .tile.just-lit::before, .tile.just-lit::after, .sheet, .sheet-scrim, .toast, .tour__dim, .tour__card { animation: none; }
+    .tour__ring { transition: none; }
     .tile:active, .sq, .drop-water { transition: none; }
   }
 }

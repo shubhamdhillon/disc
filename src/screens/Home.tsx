@@ -6,7 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { defaultAnswers, loadAnswers, type Answers } from '../onboarding/answers'
 import { Art, Check, Coin, Flag, WaterDrop, type ArtName } from '../today/Art'
-import { TodayView, type Learned } from '../today/TodayView'
+import { TodayView } from '../today/TodayView'
+import { Tour, type TourStep } from '../today/Tour'
 import { JourneyView } from '../today/JourneyView'
 import {
   DaySheet, FoodSheet, MealSheet, NightSheet, PlusSheet, RestSheet, WalkSheet, WaterSheet, WeekSheet, WorkoutSheet,
@@ -37,8 +38,7 @@ interface ToastMsg { text: string; icon?: ArtName; color?: string; water?: numbe
 interface Toast extends ToastMsg { undo?: () => void; id: number }
 
 const CACHE = (who: string) => `digin.setup.cache.${who || 'me'}`
-const LEARNED = 'digin.learned.v1'
-const OLD_HINT = 'digin.hint.hold.v1'
+const TOUR = 'digin.tour.v1'
 
 function readCache(who: string): Answers | null {
   try { const raw = localStorage.getItem(CACHE(who)); return raw ? { ...defaultAnswers, ...JSON.parse(raw) } : null } catch { return null }
@@ -88,28 +88,11 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
   const [fillKey, setFillKey] = useState<string | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
   const [justLit, setJustLit] = useState<Set<string>>(() => new Set())
-  // What he has done at least once; until then the tiles explain themselves
-  const [learned, setLearned] = useState<Learned>(() => {
-    const none = { meal: false, workout: false, water: false, hold: false }
-    try {
-      const saved = JSON.parse(localStorage.getItem(LEARNED) ?? 'null') as Partial<Learned> | null
-      const fromLogs = Object.values(loadJournal(who).days)
-      return {
-        meal: !!saved?.meal || fromLogs.some(d => Object.keys(d.meals).length > 0),
-        workout: !!saved?.workout || fromLogs.some(d => !!d.workout),
-        water: !!saved?.water || fromLogs.some(d => d.water > 0),
-        hold: !!saved?.hold || !!localStorage.getItem(OLD_HINT),
-      }
-    } catch { return none }
-  })
-  const learn = useCallback((k: keyof Learned) => {
-    setLearned(cur => {
-      if (cur[k]) return cur
-      const next = { ...cur, [k]: true }
-      try { localStorage.setItem(LEARNED, JSON.stringify(next)) } catch { /* ignore */ }
-      return next
-    })
-  }, [])
+  // The first visit to Today gets a short tour, once
+  const [tourDone, setTourDone] = useState(() => { try { return localStorage.getItem(TOUR) === '1' } catch { return true } })
+  const endTour = useCallback(() => { setTourDone(true); try { localStorage.setItem(TOUR, '1') } catch { /* ignore */ } }, [])
+  const [tourReady, setTourReady] = useState(false)
+  useEffect(() => { const t = window.setTimeout(() => setTourReady(true), 700); return () => window.clearTimeout(t) }, [])
   const jRef = useRef(j)
   jRef.current = j
   // A toast never sits on top of a sheet's buttons: opening a sheet clears it
@@ -208,18 +191,15 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
 
   const act = {
     mealTap: (id: string) => {
-      learn('meal')
       const l = dayLog(j, viewKey).meals[id]
       if (!l) mealDone(viewKey, id)
       else if (l.status === 'done') mealClear(viewKey, id)
       else setSheet({ kind: 'meal', key: viewKey, id })
     },
     mealHold: (id: string) => {
-      learn('hold')
       setSheet({ kind: 'meal', key: viewKey, id })
     },
     workoutTap: () => {
-      learn('workout')
       const e = evalDay(ctx, viewKey)
       const w = e.log.workout
       if (e.plan.workout) {
@@ -238,7 +218,6 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
       else setSheet({ kind: 'workout', key: viewKey })
     },
     waterTap: () => {
-      learn('water')
       const n = dayLog(j, viewKey).water
       const goal = ctx.coach.bottles
       if (n >= goal + 4) return
@@ -254,7 +233,7 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
 
   /* The night question, and the morning after. Only when nothing else is open. */
   useEffect(() => {
-    if (sheet || fillKey || tab !== 'today') return
+    if (sheet || fillKey || tab !== 'today' || !tourDone) return
     // Never interrupt someone who is busy logging: wait until they've been still for a few seconds
     const wait = Math.max(900, 6000 - (Date.now() - lastAction.current))
     const t = window.setTimeout(() => {
@@ -273,9 +252,23 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
       if (next) setSheet(next)
     }, wait)
     return () => window.clearTimeout(t)
-  }, [ctx, sheet, fillKey, tab, today])
+  }, [ctx, sheet, fillKey, tab, today, tourDone])
 
   // Closing slides the sheet away first; opening another sheet cancels that
+  function tourSteps(): TourStep[] {
+    const e = evalDay(ctx, today)
+    const [one] = ctx.coach.bottleWord
+    return [
+      { target: '.weekcard', radius: 26, title: 'Your week', line: 'Each square is a day. Tap one to see how it went.' },
+      { target: '.meals .tile', radius: 22, title: 'Your meals', line: 'Tap a meal once you\'ve eaten it. Hold it if you had something else.' },
+      e.plan.workout
+        ? { target: '.pair .tile:first-child', radius: 22, title: 'Your workout', line: 'Tap when you\'ve trained. Hold it if you\'re skipping.' }
+        : { target: '.pair .tile:first-child', radius: 22, title: 'Rest days', line: 'No gym today. Tap it if you feel like training.' },
+      { target: '.pair .tile:nth-child(2)', radius: 22, title: 'Water', line: `Tap for each ${one} you drink. Hold to take one back.` },
+      { target: '.nav__add', radius: 30, title: 'Something extra?', line: 'Ate off plan, or thinking about it? Start here.' },
+    ]
+  }
+
   const close = () => {
     const token = ++closeToken.current
     setClosing(true)
@@ -357,7 +350,7 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
     <main className="home">
       <div className="home__scroll">
         {tab === 'today'
-          ? <TodayView ctx={ctx} viewKey={viewKey} fill={!!fillKey} justLit={justLit} learned={learned} act={act} />
+          ? <TodayView ctx={ctx} viewKey={viewKey} fill={!!fillKey} justLit={justLit} act={act} />
           : <JourneyView ctx={ctx} onWeek={monday => setSheet({ kind: 'week', monday })} />}
       </div>
 
@@ -374,6 +367,8 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
       </nav>
 
       <div className={`sheets ${closing ? 'is-closing' : ''}`}>{renderSheet()}</div>
+
+      {!tourDone && tourReady && tab === 'today' && !fillKey && !sheet && <Tour steps={tourSteps()} onDone={endTour} />}
 
       {toast && (
         <div className="toast" role="status" key={toast.id}>

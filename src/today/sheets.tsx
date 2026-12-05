@@ -4,7 +4,7 @@ import { Sheet, SheetButton, SheetHead } from './Sheet'
 import { Art, WaterDrop } from './Art'
 import { DaySquare } from './Week'
 import { CATS, SIZES, catOf, kcalOf } from './food'
-import { fmtTime, MEAL_COLOR } from './plan'
+import { fmtTime, MEAL_COLOR, shortName } from './plan'
 import { addDays, type FoodCat, type Size } from './log'
 import {
   coachNote, dayLine, dayName, dayTitle, evalDay, evalWeek, fmtDate, lower, projectToday, relDay, wayBack,
@@ -20,12 +20,12 @@ function rowsFor(ctx: Ctx, e: DayEval) {
   for (const m of e.plan.meals) {
     const l = e.log.meals[m.id]
     const icon = <Art name={l?.status === 'swap' && l.cat ? catOf(l.cat).icon : m.icon} color={l?.status === 'swap' && l.cat ? catOf(l.cat).color : MEAL_COLOR[m.icon]} size={22} muted={l?.status === 'skip'} />
-    if (future) rows.push({ icon, name: m.name, value: fmtTime(m.time), tone: 'dim' })
-    else if (l?.status === 'done') rows.push({ icon, name: m.name, value: 'On plan' })
-    else if (l?.status === 'swap') rows.push({ icon, name: m.name, value: `${catOf(l.cat ?? 'other').label} instead`, tone: 'warm' })
-    else if (l?.status === 'skip') rows.push({ icon, name: m.name, value: 'Skipped', tone: 'dim' })
-    else if (open) rows.push({ icon, name: m.name, value: ctx.now > m.time + 90 ? `Was at ${fmtTime(m.time)}` : fmtTime(m.time), tone: 'dim' })
-    else rows.push({ icon, name: m.name, value: 'Not logged', tone: 'dim' })
+    if (future) rows.push({ icon, name: shortName(m.name), value: fmtTime(m.time), tone: 'dim' })
+    else if (l?.status === 'done') rows.push({ icon, name: shortName(m.name), value: 'On plan' })
+    else if (l?.status === 'swap') rows.push({ icon, name: shortName(m.name), value: `${catOf(l.cat ?? 'other').label} instead`, tone: 'warm' })
+    else if (l?.status === 'skip') rows.push({ icon, name: shortName(m.name), value: 'Skipped', tone: 'dim' })
+    else if (open) rows.push({ icon, name: shortName(m.name), value: ctx.now > m.time + 90 ? `Was at ${fmtTime(m.time)}` : fmtTime(m.time), tone: 'dim' })
+    else rows.push({ icon, name: shortName(m.name), value: 'Not logged', tone: 'dim' })
   }
   const w = e.log.workout
   if (e.plan.workout) {

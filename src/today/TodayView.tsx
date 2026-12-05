@@ -19,13 +19,11 @@ export interface TodayActions {
   openJourney: () => void
 }
 
-/** What he has already done once. Until then, the tiles say how to log. */
-export interface Learned { meal: boolean; workout: boolean; water: boolean; hold: boolean }
 
 const LATE_AFTER = 90
 
-export function TodayView({ ctx, viewKey, fill, justLit, learned, act }: {
-  ctx: Ctx; viewKey: string; fill: boolean; justLit: Set<string>; learned: Learned; act: TodayActions
+export function TodayView({ ctx, viewKey, fill, justLit, act }: {
+  ctx: Ctx; viewKey: string; fill: boolean; justLit: Set<string>; act: TodayActions
 }) {
   const e = evalDay(ctx, viewKey)
   const isToday = viewKey === ctx.today
@@ -36,9 +34,6 @@ export function TodayView({ ctx, viewKey, fill, justLit, learned, act }: {
   const done = meals.filter(m => log.meals[m.id]?.status === 'done').length
   const firstOpen = isToday && !fill ? meals.find(m => !log.meals[m.id]) : undefined
   const cols = meals.length >= 5 ? 3 : 2
-  // First time: point at the meal to tap, until he has logged one
-  const teachMeal = !learned.meal && !fill && meals.length > 0
-  const teachId = (firstOpen ?? meals.find(m => !log.meals[m.id]) ?? meals[0])?.id
 
   return (
     <div className="today">
@@ -69,8 +64,8 @@ export function TodayView({ ctx, viewKey, fill, justLit, learned, act }: {
       )}
 
       <div className="pair">
-        <WorkoutTile ctx={ctx} viewKey={viewKey} lit={justLit.has(`${viewKey}:workout`)} teach={!learned.workout} act={act} />
-        <WaterTile ctx={ctx} viewKey={viewKey} lit={justLit.has(`${viewKey}:water`)} teach={!learned.water} act={act} />
+        <WorkoutTile ctx={ctx} viewKey={viewKey} lit={justLit.has(`${viewKey}:workout`)} act={act} />
+        <WaterTile ctx={ctx} viewKey={viewKey} lit={justLit.has(`${viewKey}:water`)} act={act} />
       </div>
 
       <div className="section-head">
@@ -83,20 +78,18 @@ export function TodayView({ ctx, viewKey, fill, justLit, learned, act }: {
             key={m.id} m={m} l={log.meals[m.id]}
             wide={cols === 2 && meals.length % 2 === 1 && i === meals.length - 1}
             first={firstOpen?.id === m.id}
-            teach={teachMeal && teachId === m.id}
             late={isToday && !fill && !log.meals[m.id] && ctx.now > m.time + LATE_AFTER}
             lit={justLit.has(`${viewKey}:${m.id}`)}
             onTap={() => act.mealTap(m.id)} onHold={() => act.mealHold(m.id)}
           />
         ))}
       </div>
-      {learned.meal && !learned.hold && <p className="hold-hint">Hold a meal for more options.</p>}
     </div>
   )
 }
 
-function MealTile({ m, l, first, late, lit, wide, teach, onTap, onHold }: {
-  m: MealPlan; l?: MealLog; first: boolean; late: boolean; lit: boolean; wide: boolean; teach: boolean; onTap: () => void; onHold: () => void
+function MealTile({ m, l, first, late, lit, wide, onTap, onHold }: {
+  m: MealPlan; l?: MealLog; first: boolean; late: boolean; lit: boolean; wide: boolean; onTap: () => void; onHold: () => void
 }) {
   const hold = useHold(onTap, onHold)
   const color = MEAL_COLOR[m.icon]
@@ -114,8 +107,6 @@ function MealTile({ m, l, first, late, lit, wide, teach, onTap, onHold }: {
     icon = <Art name={m.icon} color={color} muted />
     sub = <span className="tile__sub">Skipped</span>
     state = 'is-muted'
-  } else if (teach) {
-    sub = <span className="tile__sub tile__sub--lav">Tap when eaten</span>
   } else if (late) {
     sub = <span className="tile__sub tile__sub--lav">Was at {fmtTime(m.time)}</span>
   } else if (first) {
@@ -123,7 +114,7 @@ function MealTile({ m, l, first, late, lit, wide, teach, onTap, onHold }: {
   }
   const label = `${shortName(m.name)}, ${l?.status === 'done' ? 'eaten' : l?.status === 'swap' ? 'had something else' : l?.status === 'skip' ? 'skipped' : `at ${fmtTime(m.time)}`}`
   return (
-    <button className={`tile hold ${state} ${lit ? 'just-lit' : ''} ${wide ? 'tile--wide' : ''} ${teach ? 'is-teach' : ''}`} style={{ '--c': color } as React.CSSProperties}
+    <button className={`tile hold ${state} ${lit ? 'just-lit' : ''} ${wide ? 'tile--wide' : ''}`} style={{ '--c': color } as React.CSSProperties}
       aria-label={label} aria-pressed={l?.status === 'done'} {...hold}>
       <span className="tile__icon">{icon}</span>
       <b className="tile__name">{shortName(m.name)}</b>
@@ -133,7 +124,7 @@ function MealTile({ m, l, first, late, lit, wide, teach, onTap, onHold }: {
   )
 }
 
-function WorkoutTile({ ctx, viewKey, lit, teach, act }: { ctx: Ctx; viewKey: string; lit: boolean; teach: boolean; act: TodayActions }) {
+function WorkoutTile({ ctx, viewKey, lit, act }: { ctx: Ctx; viewKey: string; lit: boolean; act: TodayActions }) {
   const hold = useHold(act.workoutTap, act.workoutHold)
   const e = evalDay(ctx, viewKey)
   const w = e.log.workout
@@ -141,11 +132,9 @@ function WorkoutTile({ ctx, viewKey, lit, teach, act }: { ctx: Ctx; viewKey: str
   let icon = <Art name="barbell" color={coral} />
   let name = e.plan.workout?.name ?? 'Rest day'
   let sub = e.plan.workout ? fmtTime(e.plan.workout.time) : 'No gym today'
-  let teaching = false
   let state = ''
   let color = coral
   if (e.plan.workout) {
-    if (!w && teach) { sub = 'Tap when you\'re done'; teaching = true }
     if (w?.status === 'done') { state = 'is-on'; sub = w.at ? `Done at ${fmtTime(w.at % 1440)}` : 'Done' }
     else if (w?.status === 'skip') { state = 'is-muted'; sub = 'Skipped'; icon = <Art name="barbell" color={coral} muted /> }
     else if (w?.status === 'excused') { state = 'is-muted'; sub = 'Off · not feeling well'; icon = <Art name="barbell" color={coral} muted /> }
@@ -168,12 +157,12 @@ function WorkoutTile({ ctx, viewKey, lit, teach, act }: { ctx: Ctx; viewKey: str
       aria-label={`${name}, ${sub}`} aria-pressed={w?.status === 'done'} {...hold}>
       <span className="tile__icon">{icon}</span>
       <b className="tile__name">{name}</b>
-      <span className={`tile__sub ${teaching ? 'tile__sub--lav' : ''}`}>{sub}</span>
+      <span className="tile__sub">{sub}</span>
     </button>
   )
 }
 
-function WaterTile({ ctx, viewKey, lit, teach, act }: { ctx: Ctx; viewKey: string; lit: boolean; teach: boolean; act: TodayActions }) {
+function WaterTile({ ctx, viewKey, lit, act }: { ctx: Ctx; viewKey: string; lit: boolean; act: TodayActions }) {
   const hold = useHold(act.waterTap, act.waterHold)
   const n = evalDay(ctx, viewKey).log.water
   const goal = ctx.coach.bottles
@@ -184,7 +173,7 @@ function WaterTile({ ctx, viewKey, lit, teach, act }: { ctx: Ctx; viewKey: strin
       aria-label={`Water, ${n} of ${goal} ${goal === 1 ? one : many}. Tap to add one.`} {...hold}>
       <span className="tile__icon"><WaterDrop level={n / goal} /></span>
       <b className="tile__name">Water</b>
-      <span className={`tile__sub ${teach && n === 0 ? 'tile__sub--lav' : ''}`}>{teach && n === 0 ? `Tap for each ${one}` : `${n} of ${goal} ${goal === 1 ? one : many}`}</span>
+      <span className="tile__sub">{n} of {goal} {goal === 1 ? one : many}</span>
     </button>
   )
 }
