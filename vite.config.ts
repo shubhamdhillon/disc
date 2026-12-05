@@ -17,7 +17,7 @@ export default defineConfig({
       manifest: {
         name: 'Dig In',
         short_name: 'Dig In',
-        description: 'The fitness app for working professionals',
+        description: 'Give your goal a finish date. Your food and training, planned and kept.',
         theme_color: '#050406',
         background_color: '#050406',
         display: 'standalone',

@@ -69,7 +69,7 @@ export default function PlanReveal({ answers, onBack, onEdit, onSave, onChange }
 
       <div className="question__footer">
         <button className="button" onClick={onSave}>Save my plan</button>
-        <p className="plan-footnote">We'll only ask for your email.</p>
+        <p className="plan-footnote">One tap with Google keeps it safe.</p>
       </div>
     </main>
   )
