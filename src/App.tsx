@@ -25,6 +25,8 @@ import { buildPlan } from './onboarding/plan'
   the home-screen app's data apart from Safari's, so answers given in Safari
   would be lost after installing.
 */
+const SIGNED_IN = 'digin.signedIn'
+
 type Screen = 'splash' | 'welcome' | 'install' | 'setup' | 'plan' | 'email' | 'code' | 'in'
 type Mode = 'save' | 'signin'
 
@@ -34,20 +36,31 @@ export default function App() {
   const [mode, setMode] = useState<Mode>('signin')
   const [answers, setAnswers] = useState<Answers>(() => loadAnswers().answers)
   const [email, setEmail] = useState('')
-  const [signedInAs, setSignedInAs] = useState<string | null>(null)
+  // Remembered on the phone, so opening the app never waits on the network to know he's signed in
+  const [signedInAs, setSignedInAs] = useState<string | null>(() => { try { return localStorage.getItem(SIGNED_IN) } catch { return null } })
   const [saveError, setSaveError] = useState('')
 
   useEffect(() => {
     // getSession waits for a Google return (the session arrives in the page address) to be read first
-    supabase?.auth.getSession().then(async ({ data }) => {
+    supabase?.auth.getSession().then(async ({ data, error }) => {
+      if (error) return   // no signal or a hiccup: keep what the phone remembers
       const after = localStorage.getItem(AFTER_GOOGLE)
       localStorage.removeItem(AFTER_GOOGLE)
       const signedIn = data.session?.user.email
-      if (!signedIn) return
+      if (!signedIn) {
+        // Truly signed out: forget the remembered sign-in and leave Home if it was showing
+        try { localStorage.removeItem(SIGNED_IN) } catch { /* ignore */ }
+        setSignedInAs(null)
+        setScreen(s => (s === 'in' ? 'welcome' : s))
+        return
+      }
       setSignedInAs(signedIn)
       if (after) {
         if (after === 'save') await savePlanFor(loadAnswers().answers)
         setScreen('in')
+      } else {
+        // The check finished after the splash: go home if nothing else was opened yet
+        setScreen(s => (s === 'welcome' || s === 'splash' ? 'in' : s))
       }
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -58,6 +71,10 @@ export default function App() {
   const appRef = useRef<HTMLDivElement>(null)
   useEffect(() => (appRef.current ? startEdgeSwipes(appRef.current) : undefined), [])
   useEffect(() => startHardwareBack(), [])
+
+  useEffect(() => {
+    try { if (signedInAs) localStorage.setItem(SIGNED_IN, signedInAs) } catch { /* ignore */ }
+  }, [signedInAs])
 
   const signedInRef = useRef(signedInAs)
   signedInRef.current = signedInAs

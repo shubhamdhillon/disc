@@ -86,9 +86,14 @@ function timeOf(m: PlanMeal, a: Answers, i: number, n: number): number {
 
 const mid = (r?: [number, number]) => (r ? Math.round((r[0] + r[1]) / 2) : undefined)
 
+/** "Breakfast (Post-Gym)" reads as "Breakfast" on a tile; the full name stays in the meal's sheet. */
+export const shortName = (name: string) => name.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim() || name
+
+/** The dish on a tile: the first two things, without the brackets that hold quantities and notes. */
 function shortDish(items: string[], options: string[]): string {
-  const main = items.slice(0, 3).join(', ')
-  if (!main && options.length) return options[0]
+  const clean = (t: string) => t.replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim()
+  const main = items.map(clean).filter(Boolean).slice(0, 2).join(', ')
+  if (!main && options.length) return clean(options[0])
   return main
 }
 

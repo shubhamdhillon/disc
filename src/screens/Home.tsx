@@ -5,14 +5,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { defaultAnswers, loadAnswers, type Answers } from '../onboarding/answers'
-import { Art, Coin, Flag } from '../today/Art'
+import { Art, Check, Coin, Flag, WaterDrop, type ArtName } from '../today/Art'
 import { TodayView, type Learned } from '../today/TodayView'
 import { JourneyView } from '../today/JourneyView'
 import {
   DaySheet, FoodSheet, MealSheet, NightSheet, PlusSheet, RestSheet, WalkSheet, WaterSheet, WeekSheet, WorkoutSheet,
 } from '../today/sheets'
 import { Sheet, SheetButton, SheetHead } from '../today/Sheet'
-import { kcalOf } from '../today/food'
+import { catOf, kcalOf } from '../today/food'
+import { MEAL_COLOR, shortName } from '../today/plan'
 import {
   addDays, dayLog, loadJournal, minutesNow, saveJournal, todayKey, withDay,
   type DayLog, type FoodCat, type Journal, type Size,
@@ -32,7 +33,8 @@ type SheetState =
   | { kind: 'plus' }
   | { kind: 'night'; key: string; mealId?: string }
 
-interface Toast { text: string; undo?: () => void; id: number }
+interface ToastMsg { text: string; icon?: ArtName; color?: string; water?: number }
+interface Toast extends ToastMsg { undo?: () => void; id: number }
 
 const CACHE = (who: string) => `digin.setup.cache.${who || 'me'}`
 const LEARNED = 'digin.learned.v1'
@@ -110,7 +112,8 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
   }, [])
   const jRef = useRef(j)
   jRef.current = j
-  const setSheet = (next: SheetState) => { closeToken.current++; setClosing(false); setSheetRaw(next) }
+  // A toast never sits on top of a sheet's buttons: opening a sheet clears it
+  const setSheet = (next: SheetState) => { closeToken.current++; setClosing(false); setToast(null); setSheetRaw(next) }
 
   // The clock moves every half minute and whenever the app comes back to the front
   useEffect(() => {
@@ -137,13 +140,14 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
   /* Saving */
   const lastAction = useRef(0)
   const commit = useCallback((next: Journal) => { lastAction.current = Date.now(); saveJournal(who, next); setJ(next) }, [who])
-  const change = useCallback((key: string, fn: (d: DayLog) => DayLog, toastText?: string) => {
+  const change = useCallback((key: string, fn: (d: DayLog) => DayLog, msg?: string | ToastMsg) => {
     const before = jRef.current.days[key]
     commit(withDay(jRef.current, key, fn))
-    if (toastText) {
+    if (msg) {
       const id = Date.now()
+      const m = typeof msg === 'string' ? { text: msg } : msg
       setToast({
-        id, text: toastText,
+        id, ...m,
         undo: () => {
           const days = { ...jRef.current.days }
           if (before) days[key] = before
@@ -167,19 +171,24 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
   }, [toast])
 
   const at = () => minutesNow(new Date())
-  const mealName = (key: string, id: string) => evalDay(ctx, key).plan.meals.find(m => m.id === id)?.name ?? 'Meal'
+  const mealOf = (key: string, id: string) => evalDay(ctx, key).plan.meals.find(m => m.id === id)
+  const mealName = (key: string, id: string) => shortName(mealOf(key, id)?.name ?? 'Meal')
+  const mealIcon = (key: string, id: string) => {
+    const m = mealOf(key, id)
+    return m ? { icon: m.icon as ArtName, color: MEAL_COLOR[m.icon] } : {}
+  }
 
   /* Meals */
   const mealDone = (key: string, id: string) => {
     change(key, d => ({ ...d, meals: { ...d.meals, [id]: { status: 'done', at: key === today ? at() : evalDay(ctx, key).plan.meals.find(m => m.id === id)?.time ?? at() } } }),
-      `${mealName(key, id)} marked as eaten`)
+      { text: `${mealName(key, id)} marked as eaten`, ...mealIcon(key, id) })
     light(`${key}:${id}`)
   }
   const mealClear = (key: string, id: string) => change(key, d => { const meals = { ...d.meals }; delete meals[id]; return { ...d, meals } })
   const mealSkip = (key: string, id: string) =>
-    change(key, d => ({ ...d, meals: { ...d.meals, [id]: { status: 'skip', at: at() } } }), `${mealName(key, id)} marked as skipped`)
+    change(key, d => ({ ...d, meals: { ...d.meals, [id]: { status: 'skip', at: at() } } }), { text: `${mealName(key, id)} skipped`, ...mealIcon(key, id) })
   const mealSwap = (key: string, id: string, cat: FoodCat, size: Size) =>
-    change(key, d => ({ ...d, meals: { ...d.meals, [id]: { status: 'swap', at: at(), cat, size, kcal: kcalOf(cat, size) } } }), `${mealName(key, id)} logged`)
+    change(key, d => ({ ...d, meals: { ...d.meals, [id]: { status: 'swap', at: at(), cat, size, kcal: kcalOf(cat, size) } } }), { text: `${mealName(key, id)} logged`, icon: catOf(cat).icon, color: catOf(cat).color })
   const dismiss = (key: string, id: string) => change(key, d => ({ ...d, dismissed: [...(d.dismissed ?? []), id] }))
 
   /* Workout */
@@ -193,7 +202,7 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
     change(key, d => {
       if (!status) { const rest = { ...d }; delete rest.workout; return rest }
       return { ...d, workout: { ...(d.workout ?? {}), status, at: status === 'done' ? at() : d.workout?.at } }
-    }, toastText)
+    }, toastText ? { text: toastText, icon: 'barbell', color: '#F2552C' } : undefined)
     if (status === 'done') light(`${key}:workout`)
   }
 
@@ -232,8 +241,9 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
       learn('water')
       const n = dayLog(j, viewKey).water
       const goal = ctx.coach.bottles
-      if (n >= goal + 6) return
-      change(viewKey, d => ({ ...d, water: d.water + 1 }))
+      if (n >= goal + 4) return
+      const [one, many] = ctx.coach.bottleWord
+      change(viewKey, d => ({ ...d, water: d.water + 1 }), { text: `${n + 1} of ${goal} ${goal === 1 ? one : many}`, water: (n + 1) / goal })
       if (n + 1 === goal) light(`${viewKey}:water`)
     },
     waterHold: () => setSheet({ kind: 'water', key: viewKey }),
@@ -287,7 +297,7 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
           onClose={close}
           onPick={(cat, size) => {
             if (sheet.mode === 'swap' && sheet.mealId) mealSwap(sheet.key, sheet.mealId, cat, size)
-            else change(sheet.key, d => ({ ...d, extras: [...d.extras, { cat, size, kcal: kcalOf(cat, size), at: at() }] }), 'Extra logged')
+            else change(sheet.key, d => ({ ...d, extras: [...d.extras, { cat, size, kcal: kcalOf(cat, size), at: at() }] }), { text: 'Extra logged', icon: catOf(cat).icon, color: catOf(cat).color })
             close()
           }} />
       case 'workout': {
@@ -326,7 +336,7 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
         return <WeekSheet ctx={ctx} monday={sheet.monday} onClose={close} onDay={key => setSheet({ kind: 'day', key })} />
       case 'walk':
         return <WalkSheet ctx={ctx} dayKey={sheet.key} onClose={close}
-          onLog={min => { change(sheet.key, d => ({ ...d, walks: [...d.walks, { min, at: at() }] }), 'Walk logged'); close() }} />
+          onLog={min => { change(sheet.key, d => ({ ...d, walks: [...d.walks, { min, at: at() }] }), { text: `${min} min walk logged`, icon: 'sneaker-move', color: '#1AB18E' }); close() }} />
       case 'plus':
         return <PlusSheet onClose={close} onExtra={() => setSheet({ kind: 'food', key: today, mode: 'extra' })} onAsk={() => setSheet({ kind: 'food', key: today, mode: 'ask' })} />
       case 'night': {
@@ -356,7 +366,7 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
           <Art name="home" color={tab === 'today' ? '#F4F1EA' : '#5E5B66'} size={28} />
         </button>
         <button className="nav__add" aria-label="Add food or ask before you eat" onClick={() => setSheet({ kind: 'plus' })}>
-          <Coin />
+          <Coin width={76} />
         </button>
         <button className={`nav__item ${tab === 'journey' ? 'is-on' : ''}`} aria-label="Journey" aria-current={tab === 'journey' ? 'page' : undefined} onClick={() => { setTab('journey'); setFillKey(null) }}>
           <Flag size={30} color={tab === 'journey' ? '#F4F1EA' : '#5E5B66'} />
@@ -367,7 +377,9 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
 
       {toast && (
         <div className="toast" role="status" key={toast.id}>
-          <span className="toast__dot" aria-hidden="true" />
+          {toast.water !== undefined ? <WaterDrop level={toast.water} size={22} />
+            : toast.icon ? <Art name={toast.icon} color={toast.color ?? '#AA9BF9'} size={22} />
+            : <Check size={14} color="#AA9BF9" />}
           <span className="toast__text">{toast.text}</span>
           {toast.undo && <button onClick={toast.undo}>Undo</button>}
         </div>

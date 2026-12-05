@@ -39,6 +39,8 @@ export function useHold(onTap: () => void, onHold: () => void) {
       start.current = null
       if (wasTap) onTap()
     },
+    // After a hold the sheet is open under the finger: stop the lift from "clicking" it closed
+    onTouchEnd: (e: React.TouchEvent) => { if (held.current) e.preventDefault() },
     onPointerCancel: () => { clear(); start.current = null },
     onPointerLeave: () => { clear(); start.current = null },
     onContextMenu: (e: React.MouseEvent) => {

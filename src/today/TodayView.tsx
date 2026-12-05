@@ -3,7 +3,7 @@ import { Art, WaterDrop } from './Art'
 import { useHold } from './useHold'
 import { WeekStrip } from './Week'
 import { catOf } from './food'
-import { fmtTime, MEAL_COLOR, type MealPlan } from './plan'
+import { fmtTime, MEAL_COLOR, shortName, type MealPlan } from './plan'
 import { mondayOf, type MealLog } from './log'
 import { dayName, evalDay, evalWeek, fmtShortDate, header, owedWorkout, type Ctx } from './score'
 
@@ -39,8 +39,6 @@ export function TodayView({ ctx, viewKey, fill, justLit, learned, act }: {
   // First time: point at the meal to tap, until he has logged one
   const teachMeal = !learned.meal && !fill && meals.length > 0
   const teachId = (firstOpen ?? meals.find(m => !log.meals[m.id]) ?? meals[0])?.id
-  const teachIndex = Math.max(0, meals.findIndex(m => m.id === teachId))
-  const teachLeft = `calc(${((teachIndex % cols) + 0.5) * (100 / cols)}% - 7px)`
 
   return (
     <div className="today">
@@ -79,12 +77,6 @@ export function TodayView({ ctx, viewKey, fill, justLit, learned, act }: {
         <h2>Meals</h2>
         <span>{done} of {meals.length} on plan</span>
       </div>
-      {teachMeal && (
-        <p className="teach" role="note">
-          Tap a meal once you've eaten it.
-          <span className="teach__arrow" style={{ left: teachLeft }} aria-hidden="true" />
-        </p>
-      )}
       <div className={`meals meals--${cols}`}>
         {meals.map((m, i) => (
           <MealTile
@@ -122,17 +114,19 @@ function MealTile({ m, l, first, late, lit, wide, teach, onTap, onHold }: {
     icon = <Art name={m.icon} color={color} muted />
     sub = <span className="tile__sub">Skipped</span>
     state = 'is-muted'
+  } else if (teach) {
+    sub = <span className="tile__sub tile__sub--lav">Tap when eaten</span>
   } else if (late) {
     sub = <span className="tile__sub tile__sub--lav">Was at {fmtTime(m.time)}</span>
   } else if (first) {
     sub = <span className="tile__sub tile__sub--lav">Next · {fmtTime(m.time)}</span>
   }
-  const label = `${m.name}, ${l?.status === 'done' ? 'eaten' : l?.status === 'swap' ? 'had something else' : l?.status === 'skip' ? 'skipped' : `at ${fmtTime(m.time)}`}`
+  const label = `${shortName(m.name)}, ${l?.status === 'done' ? 'eaten' : l?.status === 'swap' ? 'had something else' : l?.status === 'skip' ? 'skipped' : `at ${fmtTime(m.time)}`}`
   return (
     <button className={`tile hold ${state} ${lit ? 'just-lit' : ''} ${wide ? 'tile--wide' : ''} ${teach ? 'is-teach' : ''}`} style={{ '--c': color } as React.CSSProperties}
       aria-label={label} aria-pressed={l?.status === 'done'} {...hold}>
       <span className="tile__icon">{icon}</span>
-      <b className="tile__name">{m.name}</b>
+      <b className="tile__name">{shortName(m.name)}</b>
       {first && !l && m.dish && <span className="tile__dish">{m.dish}</span>}
       {sub}
     </button>

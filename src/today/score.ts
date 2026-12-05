@@ -27,6 +27,8 @@ export interface DayEval {
   unanswered: string[] // meal ids with no answer yet
   skippedWorkout: boolean
   madeUpLater: boolean
+  complete: boolean    // every meal answered and the workout settled
+  settled: DayState    // the state the day would close with right now
 }
 
 export interface Ctx {
@@ -72,6 +74,7 @@ export function evalDay(ctx: Ctx, key: string): DayEval {
   const base = {
     key, plan, log, rest, p: 1, lost: 0, eaten: 0, over: 0, missed: 0, extra: 0,
     tooLittle: false, anyLogged: loggedAnything(log), unanswered: [] as string[], skippedWorkout: false, madeUpLater: false,
+    complete: false, settled: 'open' as DayState,
   }
   if (key > ctx.today) return { ...base, state: 'future' }
   // Before the journey starts nothing is scored, except that today (a practice day) can still be looked at
@@ -108,9 +111,12 @@ export function evalDay(ctx: Ctx, key: string): DayEval {
   const p = Math.min(1, 1 - (over + missed - extra) / coach.unit)
   const allAnswered = unanswered.length === 0
   const tooLittle = (!open || allAnswered) && base.anyLogged && eaten < coach.target * 0.8
-  let state: DayState = open ? 'open' : p >= 0.9 ? 'full' : p > 0.35 ? 'part' : 'off'
-  if (state === 'full' && tooLittle) state = 'part'
-  return { ...base, state, p, lost: Math.max(0, 1 - p), eaten, over, missed, extra, tooLittle, unanswered, skippedWorkout, madeUpLater }
+  let settled: DayState = p >= 0.9 ? 'full' : p > 0.35 ? 'part' : 'off'
+  if (settled === 'full' && tooLittle) settled = 'part'
+  const workoutSettled = !plan.workout || ['done', 'skip', 'excused'].includes(w?.status ?? '') || madeUpLater
+  const complete = allAnswered && workoutSettled
+  const state: DayState = open ? 'open' : settled
+  return { ...base, state, settled, complete, p, lost: Math.max(0, 1 - p), eaten, over, missed, extra, tooLittle, unanswered, skippedWorkout, madeUpLater }
 }
 
 /** Where today is heading if the rest goes to plan. */

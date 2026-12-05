@@ -8,7 +8,9 @@ export function DaySquare({ e, size = 'md', today = false }: { e: DayEval; size?
   const px = { sm: 11, md: 17, lg: 24 }[size]
   let cls = 'sq'
   let inner: React.ReactNode = null
-  switch (e.state) {
+  // Today shows its result as soon as everything is logged, not only after midnight
+  const state = e.state === 'open' && e.complete ? e.settled : e.state
+  switch (state) {
     case 'full':
       cls += ' sq--full'
       inner = e.rest ? <Art name="zzz" color="#1B1440" size={px} plain /> : <Check size={px - 1} />

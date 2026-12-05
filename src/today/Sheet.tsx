@@ -12,6 +12,7 @@ export function Sheet({ onClose, children, label, tall = false }: { onClose: () 
   const close = useRef(onClose)
   close.current = onClose
   const leaving = useRef(false)
+  const opened = useRef(performance.now())
   useSwipeNav({ block: true, dismiss: () => dismiss.current() })
 
   /** Slide away, then close. */
@@ -86,7 +87,8 @@ export function Sheet({ onClose, children, label, tall = false }: { onClose: () 
 
   return (
     <div className="sheet-layer">
-      <button className="sheet-scrim" aria-label="Close" onClick={() => dismiss.current()} tabIndex={-1} ref={scrim} />
+      <button className="sheet-scrim" aria-label="Close" tabIndex={-1} ref={scrim}
+        onClick={() => { if (performance.now() - opened.current > 400) dismiss.current() }} />
       <div className={`sheet ${tall ? 'sheet--tall' : ''}`} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} ref={ref}>
         <div className="sheet__grab" aria-hidden="true" />
         {children}

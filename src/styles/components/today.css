@@ -14,7 +14,7 @@
     --lav: #AA9BF9;
     --warm: #E8906F;
     --amber: #F5A524;
-    --nav-h: calc(84px + env(safe-area-inset-bottom) * 0.5);
+    --nav-h: calc(64px + max(12px, env(safe-area-inset-bottom)));
     position: relative;
     height: 100%;
     overflow: hidden !important;
@@ -103,7 +103,10 @@
   .tile__icon { display: block; height: 32px; }
   .tile__name { display: block; font-size: 16px; font-weight: 800; color: var(--t1); margin-top: 14px; line-height: 1.2; }
   .meals--3 .tile__name { font-size: 14.5px; }
-  .tile__dish { display: block; font-size: 13.5px; font-weight: 700; color: var(--t1); margin-top: 3px; line-height: 1.3; }
+  .tile__dish {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+    font-size: 13.5px; font-weight: 700; color: var(--t1); margin-top: 3px; line-height: 1.3;
+  }
   .tile__sub { display: block; font-size: 13px; font-weight: 700; color: var(--t3); margin-top: 3px; line-height: 1.3; }
   .meals--3 .tile__sub, .meals--3 .tile__dish { font-size: 12px; }
   .tile__sub--lav { color: var(--lav); }
@@ -141,45 +144,42 @@
   .section-head span { font-size: 13px; font-weight: 800; color: var(--t3); }
   .hold-hint { font-size: 13px; font-weight: 700; color: var(--t3); text-align: center; margin-top: 14px; }
 
-  /* First use: a bubble pointing at the meal to tap, and that tile breathing gently */
-  .teach {
-    position: relative; margin: -2px 0 14px; padding: 12px 14px;
-    background: var(--lav); color: var(--on-action); border-radius: 14px;
-    font-size: 14.5px; font-weight: 800; line-height: 1.3;
-    animation: teach-in 320ms var(--ease-press) both;
-  }
-  .teach__arrow {
-    position: absolute; bottom: -6px; width: 14px; height: 14px;
-    background: var(--lav); transform: rotate(45deg); border-radius: 2px;
-  }
-  .tile.is-teach { box-shadow: inset 0 0 0 2px rgba(170, 155, 249, 0.9); animation: teach-pulse 1.8s ease-in-out infinite; }
-  @keyframes teach-in { from { opacity: 0; transform: translateY(-4px); } }
-  @keyframes teach-pulse { 0%, 100% { box-shadow: inset 0 0 0 2px rgba(170, 155, 249, 0.9); } 50% { box-shadow: inset 0 0 0 2px rgba(170, 155, 249, 0.25); } }
+  /* First use: the tile to tap breathes gently and says what to do, until the first tap */
+  .tile.is-teach { box-shadow: inset 0 0 0 1.5px rgba(170, 155, 249, 0.8); animation: teach-pulse 2.2s ease-in-out infinite; }
+  @keyframes teach-pulse { 0%, 100% { box-shadow: inset 0 0 0 1.5px rgba(170, 155, 249, 0.8); } 50% { box-shadow: inset 0 0 0 1.5px rgba(170, 155, 249, 0.2); } }
 
   /* Nav: Home and Journey flat, the plus a raised coin between them */
+  /* Nav: one row of 64px above the home indicator. Home, the coin and Journey share a centre line:
+     the coin's top face sits on it and its thickness hangs just below. */
   .nav {
     position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
-    height: var(--nav-h); padding: 0 54px calc(env(safe-area-inset-bottom) * 0.5 + 14px);
-    display: flex; justify-content: space-between; align-items: center;
-    background: #111013; border-radius: 26px 26px 0 0;
+    height: var(--nav-h); padding: 0 44px max(12px, env(safe-area-inset-bottom));
+    display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; justify-items: center;
+    background: #111013; border-radius: 24px 24px 0 0;
   }
-  .nav__item { width: 48px; height: 48px; display: grid; place-items: center; }
-  .nav__add { margin-top: -26px; transition: transform 120ms var(--ease-press); }
-  .nav__add:active { transform: translateY(5px); }
+  .nav__item { width: 56px; height: 56px; display: grid; place-items: center; }
+  .nav__add { width: 84px; height: 64px; display: grid; place-items: center; transition: transform 120ms var(--ease-press); }
+  .nav__add svg { transform: translateY(10px); }
+  .nav__add:active { transform: translateY(4px); }
 
   /* Toast with undo */
-  /* Toast: light, so it stands out on the dark screen. Sits above sheets too. */
+  /* Toast: a small glass pill above the nav, with the item's own icon and Undo. Sits above sheets. */
   .toast {
-    position: absolute; left: 14px; right: 14px; bottom: calc(var(--nav-h) + 12px); z-index: 20;
+    position: absolute; left: 50%; bottom: calc(var(--nav-h) + 14px); z-index: 20;
+    transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px);
     display: flex; align-items: center; gap: 10px;
-    background: #F4F1EA; color: #16141C; border-radius: 18px; padding: 13px 14px 13px 16px;
-    font-size: 15px; font-weight: 800; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-    animation: toast-in 300ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+    background: rgba(44, 42, 50, 0.9); -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
+    border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 999px;
+    padding: 7px 7px 7px 12px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+    font-size: 14.5px; font-weight: 800; color: var(--t1);
+    animation: toast-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1.15);
   }
-  .toast__dot { width: 8px; height: 8px; border-radius: 50%; background: #2FB344; flex: none; }
-  .toast__text { flex: 1; }
-  .toast button { color: #5B43E0; font-weight: 900; font-size: 15px; padding: 6px 4px; }
-  @keyframes toast-in { from { transform: translateY(24px) scale(0.96); opacity: 0; } }
+  .toast__text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .toast button {
+    color: var(--lav); font-weight: 900; font-size: 14px;
+    background: rgba(170, 155, 249, 0.14); border-radius: 999px; padding: 7px 13px;
+  }
+  @keyframes toast-in { from { transform: translate(-50%, 18px) scale(0.94); opacity: 0; } }
 
   /* Sheets */
   .sheet-layer { position: absolute; inset: 0; z-index: 10; }
@@ -281,7 +281,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .sheets.is-closing .sheet, .sheets.is-closing .sheet-scrim { transition: none !important; }
-    .tile.just-lit, .tile.just-lit::before, .tile.just-lit::after, .sheet, .sheet-scrim, .toast, .teach, .tile.is-teach { animation: none; }
+    .tile.just-lit, .tile.just-lit::before, .tile.just-lit::after, .sheet, .sheet-scrim, .toast, .tile.is-teach { animation: none; }
     .tile:active, .sq, .drop-water { transition: none; }
   }
 }
