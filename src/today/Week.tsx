@@ -52,7 +52,7 @@ export function WeekStrip({ days, today, onDay }: { days: DayEval[]; today: stri
         return (
           <button
             key={e.key} role="listitem" className={`strip__day ${e.key === today ? 'is-today' : ''}`}
-            disabled={!tappable} onClick={() => tappable && onDay?.(e.key)}
+            disabled={!tappable} onClick={ev => { ev.stopPropagation(); if (tappable) onDay?.(e.key) }}
             aria-label={`${new Date(`${e.key}T00:00`).toLocaleDateString('en-GB', { weekday: 'long' })}, ${STATE_WORD[e.state]}${e.rest ? ', rest day' : ''}`}
           >
             <DaySquare e={e} today={e.key === today} />

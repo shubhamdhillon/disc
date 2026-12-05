@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { defaultAnswers, loadAnswers, type Answers } from '../onboarding/answers'
 import { Art, Coin, Flag } from '../today/Art'
-import { TodayView } from '../today/TodayView'
+import { TodayView, type Learned } from '../today/TodayView'
 import { JourneyView } from '../today/JourneyView'
 import {
   DaySheet, FoodSheet, MealSheet, NightSheet, PlusSheet, RestSheet, WalkSheet, WaterSheet, WeekSheet, WorkoutSheet,
@@ -35,7 +35,8 @@ type SheetState =
 interface Toast { text: string; undo?: () => void; id: number }
 
 const CACHE = (who: string) => `digin.setup.cache.${who || 'me'}`
-const HINT = 'digin.hint.hold.v1'
+const LEARNED = 'digin.learned.v1'
+const OLD_HINT = 'digin.hint.hold.v1'
 
 function readCache(who: string): Answers | null {
   try { const raw = localStorage.getItem(CACHE(who)); return raw ? { ...defaultAnswers, ...JSON.parse(raw) } : null } catch { return null }
@@ -85,7 +86,28 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
   const [fillKey, setFillKey] = useState<string | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
   const [justLit, setJustLit] = useState<Set<string>>(() => new Set())
-  const [hint, setHint] = useState(() => { try { return !localStorage.getItem(HINT) } catch { return false } })
+  // What he has done at least once; until then the tiles explain themselves
+  const [learned, setLearned] = useState<Learned>(() => {
+    const none = { meal: false, workout: false, water: false, hold: false }
+    try {
+      const saved = JSON.parse(localStorage.getItem(LEARNED) ?? 'null') as Partial<Learned> | null
+      const fromLogs = Object.values(loadJournal(who).days)
+      return {
+        meal: !!saved?.meal || fromLogs.some(d => Object.keys(d.meals).length > 0),
+        workout: !!saved?.workout || fromLogs.some(d => !!d.workout),
+        water: !!saved?.water || fromLogs.some(d => d.water > 0),
+        hold: !!saved?.hold || !!localStorage.getItem(OLD_HINT),
+      }
+    } catch { return none }
+  })
+  const learn = useCallback((k: keyof Learned) => {
+    setLearned(cur => {
+      if (cur[k]) return cur
+      const next = { ...cur, [k]: true }
+      try { localStorage.setItem(LEARNED, JSON.stringify(next)) } catch { /* ignore */ }
+      return next
+    })
+  }, [])
   const jRef = useRef(j)
   jRef.current = j
   const setSheet = (next: SheetState) => { closeToken.current++; setClosing(false); setSheetRaw(next) }
@@ -113,7 +135,8 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
   useEffect(() => { if (fillKey && fillKey !== addDays(today, -1)) setFillKey(null) }, [fillKey, today])
 
   /* Saving */
-  const commit = useCallback((next: Journal) => { saveJournal(who, next); setJ(next) }, [who])
+  const lastAction = useRef(0)
+  const commit = useCallback((next: Journal) => { lastAction.current = Date.now(); saveJournal(who, next); setJ(next) }, [who])
   const change = useCallback((key: string, fn: (d: DayLog) => DayLog, toastText?: string) => {
     const before = jRef.current.days[key]
     commit(withDay(jRef.current, key, fn))
@@ -139,7 +162,7 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
   // Toasts leave after four seconds
   useEffect(() => {
     if (!toast) return
-    const t = window.setTimeout(() => setToast(cur => (cur?.id === toast.id ? null : cur)), 4000)
+    const t = window.setTimeout(() => setToast(cur => (cur?.id === toast.id ? null : cur)), 5000)
     return () => window.clearTimeout(t)
   }, [toast])
 
@@ -176,16 +199,18 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
 
   const act = {
     mealTap: (id: string) => {
+      learn('meal')
       const l = dayLog(j, viewKey).meals[id]
       if (!l) mealDone(viewKey, id)
       else if (l.status === 'done') mealClear(viewKey, id)
       else setSheet({ kind: 'meal', key: viewKey, id })
     },
     mealHold: (id: string) => {
+      learn('hold')
       setSheet({ kind: 'meal', key: viewKey, id })
-      if (hint) { setHint(false); try { localStorage.setItem(HINT, '1') } catch { /* ignore */ } }
     },
     workoutTap: () => {
+      learn('workout')
       const e = evalDay(ctx, viewKey)
       const w = e.log.workout
       if (e.plan.workout) {
@@ -204,6 +229,7 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
       else setSheet({ kind: 'workout', key: viewKey })
     },
     waterTap: () => {
+      learn('water')
       const n = dayLog(j, viewKey).water
       const goal = ctx.coach.bottles
       if (n >= goal + 6) return
@@ -213,11 +239,14 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
     waterHold: () => setSheet({ kind: 'water', key: viewKey }),
     dayTap: (key: string) => setSheet({ kind: 'day', key }),
     exitFill: () => navigate('back', () => setFillKey(null)),
+    openJourney: () => navigate('forward', () => setTab('journey')),
   }
 
   /* The night question, and the morning after. Only when nothing else is open. */
   useEffect(() => {
     if (sheet || fillKey || tab !== 'today') return
+    // Never interrupt someone who is busy logging: wait until they've been still for a few seconds
+    const wait = Math.max(900, 6000 - (Date.now() - lastAction.current))
     const t = window.setTimeout(() => {
       const ask = (key: string, onlyPast: boolean): SheetState | null => {
         if (key < ctx.j.start) return null
@@ -232,7 +261,7 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
       const yest = addDays(today, -1)
       const next = ask(yest, false) ?? (ctx.now >= ctx.coach.sleep - 30 ? ask(today, true) : null)
       if (next) setSheet(next)
-    }, 900)
+    }, wait)
     return () => window.clearTimeout(t)
   }, [ctx, sheet, fillKey, tab, today])
 
@@ -318,16 +347,9 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
     <main className="home">
       <div className="home__scroll">
         {tab === 'today'
-          ? <TodayView ctx={ctx} viewKey={viewKey} fill={!!fillKey} justLit={justLit} showHint={hint} act={act} />
+          ? <TodayView ctx={ctx} viewKey={viewKey} fill={!!fillKey} justLit={justLit} learned={learned} act={act} />
           : <JourneyView ctx={ctx} onWeek={monday => setSheet({ kind: 'week', monday })} />}
       </div>
-
-      {toast && (
-        <div className="toast" role="status">
-          <span>{toast.text}</span>
-          {toast.undo && <button onClick={toast.undo}>Undo</button>}
-        </div>
-      )}
 
       <nav className="nav" aria-label="Main">
         <button className={`nav__item ${tab === 'today' ? 'is-on' : ''}`} aria-label="Today" aria-current={tab === 'today' ? 'page' : undefined} onClick={() => { setTab('today') }}>
@@ -342,6 +364,14 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
       </nav>
 
       <div className={`sheets ${closing ? 'is-closing' : ''}`}>{renderSheet()}</div>
+
+      {toast && (
+        <div className="toast" role="status" key={toast.id}>
+          <span className="toast__dot" aria-hidden="true" />
+          <span className="toast__text">{toast.text}</span>
+          {toast.undo && <button onClick={toast.undo}>Undo</button>}
+        </div>
+      )}
     </main>
   )
 }
