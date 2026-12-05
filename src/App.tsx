@@ -7,7 +7,7 @@ import Onboarding from './screens/Onboarding'
 import PlanReveal from './screens/PlanReveal'
 import Email, { AFTER_GOOGLE } from './screens/Email'
 import Code from './screens/Code'
-import SignedIn from './screens/SignedIn'
+import Home from './screens/Home'
 import { canPromptInstall, isDesktop, isInstalled, promptInstall } from './lib/device'
 import DesktopFrame from './components/DesktopFrame'
 import { supabase } from './lib/supabase'
@@ -123,8 +123,7 @@ export default function App() {
       {screen === 'code' && <Code email={email} onBack={() => setScreen('email')} onVerified={verified} />}
       {screen === 'in' && (
         <>
-          <SignedIn email={signedInAs ?? email} onSetUp={() => setScreen('setup')}
-            onSignOut={() => { setSignedInAs(null); setScreen('welcome') }} />
+          <Home who={signedInAs ?? email} onSetUp={() => setScreen('setup')} />
           {saveError && <p className="field-note field-note--error" style={{ position: 'absolute', bottom: 90, left: 22, right: 22 }}>{saveError}</p>}
         </>
       )}
