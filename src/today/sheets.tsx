@@ -194,6 +194,14 @@ export function WorkoutSheet({ ctx, dayKey, onClose, onDone, onSkip, onExcuse, o
     <Sheet onClose={onClose} label={name}>
       <SheetHead icon={<Art name="barbell" color="#F2552C" size={40} />} title={name}
         line={e.plan.workout ? `Planned for ${fmtTime(e.plan.workout.time)}` : 'An extra session'} />
+      {e.plan.workout?.moves && (
+        <div className="ds-rows ws-moves">
+          {e.plan.workout.moves.map((m, i) => {
+            const [what, how] = m.split(/,\s*(?=\d)/)
+            return <div key={i} className="ds-row"><b>{what}</b>{how && <span>{how}</span>}</div>
+          })}
+        </div>
+      )}
       <SheetButton kind="main" onClick={onDone}>I trained</SheetButton>
       <SheetButton onClick={onSkip}>Skip it today</SheetButton>
       <SheetButton kind="quiet" onClick={onExcuse}>I'm not feeling well</SheetButton>

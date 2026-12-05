@@ -11,6 +11,7 @@ import type { PlanDetail, PlanWorkoutDay } from '../lib/readPlan'
 type Set = (p: Partial<Answers>) => void
 const DAYS: PlanWorkoutDay['day'][] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 const LETTER = { mon: 'M', tue: 'T', wed: 'W', thu: 'T', fri: 'F', sat: 'S', sun: 'S' }
+const NAME = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' }
 const EMPTY: PlanDetail = { meals: [], rules: [], workout: [] }
 const short = (name: string) => name.replace(/\s*\(.*\)$/, '')
 const mid = (r?: [number, number]) => (r ? Math.round((r[0] + r[1]) / 2) : undefined)
@@ -89,6 +90,13 @@ export default function PlanResult({ a, set }: { a: Answers; set: Set }) {
                 aria-label={`${d.day}${d.rest ? ', rest' : `, ${d.focus ?? 'training'}`}`}>{LETTER[d.day]}</button>
             ))}
           </div>
+        )}
+        {week.some(d => !d.rest && d.focus) && editing !== 'train' && (
+          <ul className="plan-train">
+            {week.filter(d => !d.rest && d.focus).map(d => (
+              <li key={d.day}><b>{NAME[d.day]}</b>{d.focus}{d.exercises?.length ? <span>{d.exercises.length} {d.exercises.length === 1 ? "exercise" : "exercises"}</span> : null}</li>
+            ))}
+          </ul>
         )}
       </Card>
 

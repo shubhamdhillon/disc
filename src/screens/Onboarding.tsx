@@ -5,9 +5,10 @@ import { OptionRows, toggle, type Option } from '../components/inputs/Options'
 import Wheel, { range } from '../components/inputs/Wheel'
 import { PlanReading, PlanUpload } from '../components/PlanUpload'
 import PlanResult from '../components/PlanResult'
+import { MakeAgain, PlanMaking } from '../components/PlanMake'
 import { I } from '../components/icons'
 import {
-  loadAnswers, saveAnswers, type Answers, type Experience, type Goal, type Health, type Sex, type Steps, type Workday,
+  loadAnswers, saveAnswers, type Answers, type Diet, type Experience, type Goal, type Health, type Sex, type Steps, type Workday,
 } from '../onboarding/answers'
 import { checkPlan, headline, withPlanTraining } from '../onboarding/planCheck'
 import { bmr, maintenance } from '../onboarding/plan'
@@ -15,7 +16,7 @@ import PlanCheck from '../components/PlanCheck'
 
 /* Setup questions for a journey. One question per screen, answers kept on the phone,
    the progress bar split into four parts: Your goal, Your day, About you, Your plan.
-   First version is for people who already have a plan, so nobody is asked to build one. */
+   People bring their own plan, or the app makes one from their answers (src/components/PlanMake.tsx). */
 
 type Section = 0 | 1 | 2 | 3
 const SECTIONS = ['Your goal', 'Your day', 'About you', 'Your plan']
@@ -325,8 +326,58 @@ const STEPS: Step[] = [
     id: 'my-source', section: 3,
     title: () => 'Now, your plan',
     help: () => 'Your diet and your workout week.',
-    ready: a => (a.planPicked ?? 0) > 0 || (a.planSource === 'upload' && !!a.planDetail),
+    ready: a => (a.planPicked ?? 0) > 0 || ((a.planSource === 'upload' || a.planSource === 'make') && !!a.planDetail),
     body: (a, set, go) => <PlanUpload a={a} set={set} go={go} />,
+  },
+  // ── A plan made for them ──
+  {
+    id: 'make-food', section: 3, when: a => a.planSource === 'make',
+    title: () => 'What do you eat?',
+    ready: a => !!a.diet,
+    body: (a, set) => (
+      <OptionRows<Diet> grid
+        options={[
+          { value: 'veg', label: 'Veg', icon: <I name="leaf" /> },
+          { value: 'egg', label: 'Veg and eggs', icon: <I name="egg" /> },
+          { value: 'nonveg', label: 'Non-veg', icon: <I name="fish" /> },
+          { value: 'vegan', label: 'Vegan', icon: <I name="plant" /> },
+        ]}
+        selected={one(a.diet)}
+        onPick={v => set({ diet: v })}
+      />
+    ),
+  },
+  {
+    id: 'make-days', section: 3, when: a => a.planSource === 'make',
+    title: () => 'How many days a week can you train?',
+    ready: () => true,
+    body: (a, set) => (
+      <div className="wheels">
+        <Wheel values={range(2, 6)} value={a.myWorkoutDays && a.myWorkoutDays >= 2 ? Math.min(a.myWorkoutDays, 6) : 3}
+          format={v => `${v} days`} onChange={v => set({ myWorkoutDays: v })} />
+      </div>
+    ),
+  },
+  {
+    id: 'make-place', section: 3, when: a => a.planSource === 'make',
+    title: () => 'Where will you train?',
+    ready: a => a.workoutTypes.includes('weights') || a.workoutTypes.includes('home'),
+    body: (a, set) => (
+      <OptionRows<'weights' | 'home'>
+        options={[
+          { value: 'weights', label: 'At a gym', icon: <I name="barbell" /> },
+          { value: 'home', label: 'At home', icon: <I name="house-line" /> },
+        ]}
+        selected={a.workoutTypes.filter((t): t is 'weights' | 'home' => t === 'weights' || t === 'home').slice(0, 1)}
+        onPick={v => set({ workoutTypes: [v], myWorkoutDays: a.myWorkoutDays && a.myWorkoutDays >= 2 ? Math.min(a.myWorkoutDays, 6) : 3 })}
+      />
+    ),
+  },
+  {
+    id: 'making', section: 3, auto: true, when: a => a.planSource === 'make',
+    title: () => 'Making your plan',
+    ready: () => true,
+    body: (a, set, go) => <PlanMaking a={a} set={set} go={go} />,
   },
   {
     id: 'reading', section: 3, auto: true, when: a => a.planSource === 'upload',
@@ -336,9 +387,14 @@ const STEPS: Step[] = [
   },
   {
     id: 'plan-result', section: 3,
-    title: a => (a.planSource === 'type' ? 'Your plan' : "Here's what we found"),
+    title: a => (a.planSource === 'upload' ? "Here's what we found" : 'Your plan'),
     ready: a => !!a.myNumbersSet && a.myWorkoutDays !== undefined,
-    body: (a, set) => <PlanResult a={a} set={set} />,
+    body: (a, set) => (
+      <>
+        <PlanResult a={a} set={set} />
+        {a.planSource === 'make' && <MakeAgain a={a} set={set} />}
+      </>
+    ),
   },
   {
     id: 'burn', section: 3,

@@ -58,7 +58,8 @@ export interface Answers {
   planPicked?: number      // files chosen on the upload screen, not read yet
   myWater: number  // containers a day
   myWaterMl?: number         // from an uploaded plan, turned into containers once we know which
-  planSource?: 'upload' | 'type'
+  planSource?: 'upload' | 'type' | 'make'   // make: the app builds it from their answers
+  planMadeFor?: string                      // the answers a made plan came from, so a change makes a new one
   planFound?: { summary?: string; estimated: boolean; found: string[] }
   planDetail?: PlanDetail   // meals, rules and workout week as written on the plan
   pace?: Pace               // how hard they want to go. Changeable any time.

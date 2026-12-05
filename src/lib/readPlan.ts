@@ -15,7 +15,7 @@ export interface PlanMeal {
   options: string[]
   restDay?: string     // what changes on rest days
 }
-export interface PlanWorkoutDay { day: 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'; focus?: string; rest: boolean }
+export interface PlanWorkoutDay { day: 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'; focus?: string; rest: boolean; exercises?: string[] }
 
 /** Everything read off the plan, kept as written so the app can check it and show it back. */
 export interface PlanDetail {

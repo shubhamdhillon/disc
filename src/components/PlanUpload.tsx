@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { MAX_PLAN_FILES, readPlan, ReadPlanError } from '../lib/readPlan'
 import { pendingPlan } from '../lib/planFiles'
 import type { Answers } from '../onboarding/answers'
+import { I } from './icons'
 
 type Set = (p: Partial<Answers>) => void
 interface Go { next: () => void; back: () => void }
@@ -28,8 +29,18 @@ export function PlanUpload({ a, set, go }: { a: Answers; set: Set; go: Go }) {
   }
   const alreadyRead = !files.length && a.planSource === 'upload' && !!a.planDetail
 
+  const made = a.planSource === 'make' && !!a.planDetail
   return (
     <>
+      <button type="button" className="option-row make-row" aria-pressed={made}
+        onClick={() => { pendingPlan.set([]); setFiles([]); set({ planSource: 'make', planPicked: 0 }); go.next() }}>
+        <span className="option-row__icon"><I name="magic-wand" /></span>
+        <span className="option-row__text">
+          <span className="option-row__label">{made ? 'Your plan is made' : 'Make one for me'}</span>
+          <span className="option-row__hint">{made ? 'Tap to see it again' : 'Meals and a training week'}</span>
+        </span>
+      </button>
+      <p className="or-line"><span>or bring yours</span></p>
       <input ref={input} type="file" accept="image/*,application/pdf" multiple hidden onChange={e => add(e.target.files)} />
       {files.length === 0 ? (
         <button type="button" className="dropbox" onClick={() => input.current?.click()}>

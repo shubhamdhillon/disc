@@ -29,7 +29,7 @@ export interface MealPlan {
   icon: MealIcon
 }
 
-export interface WorkoutPlan { name: string; time: number }
+export interface WorkoutPlan { name: string; time: number; moves?: string[] }   // moves: the exercises, when the plan lists them
 
 export interface DayPlan {
   meals: MealPlan[]
@@ -193,7 +193,8 @@ export function dayPlan(a: Answers, day: Weekday): DayPlan {
   const withKcal = meals.map((m, i) => ({ ...m, kcal: Math.round(kcals[i] ?? share), id: `m${i}` }))
     .sort((x, y) => x.time - y.time)
   const name = workoutWeek(a)[day]
-  return { meals: withKcal, workout: name ? { name, time: a.gymTime } : null }
+  const moves = a.planDetail?.workout.find(w => w.day === day && !w.rest)?.exercises
+  return { meals: withKcal, workout: name ? { name, time: a.gymTime, ...(moves?.length ? { moves } : {}) } : null }
 }
 
 export const fmtTime = (m: number) => {

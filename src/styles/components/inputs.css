@@ -230,6 +230,20 @@
   .plan-rules { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
   .plan-rules li { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 12px; background: var(--key-chip); font-size: var(--size-15); font-weight: var(--weight-semibold); }
   .plan-rules button { width: 20px; height: 20px; background: transparent; }
+  .plan-train { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+  .plan-train li { display: flex; align-items: baseline; gap: 10px; font-size: var(--size-15); font-weight: var(--weight-semibold); }
+  .plan-train b { width: 36px; color: var(--text-muted); font-weight: var(--weight-heavy); }
+  .plan-train span { margin-left: auto; color: var(--text-muted); font-weight: var(--weight-regular); }
+
+  /* A plan made for them */
+  .make-row { width: 100%; }
+  .or-line { display: flex; align-items: center; gap: 12px; margin: 18px 4px; color: var(--text-muted); font-size: var(--size-14, 14px); font-weight: var(--weight-bold); }
+  .or-line::before, .or-line::after { content: ''; flex: 1; height: 1px; background: var(--key-line); }
+  .make-again { margin-top: 6px; }
+  .text-button.is-busy { opacity: 0.6; }
+  .making__row { animation: write-in 1.8s ease-out infinite; transform-origin: left center; transform-box: fill-box; }
+  @keyframes write-in { 0% { opacity: 0.15; } 30%, 80% { opacity: 1; } 100% { opacity: 0.15; } }
+  @media (prefers-reduced-motion: reduce) { .making__row { animation: none; } }
 
   /* Plan upload (old) */
   .upload-found { margin-top: 18px; padding: 16px 18px; border-radius: var(--radius-md); background: var(--choice-surface); box-shadow: inset 0 0 0 2px var(--choice); }
