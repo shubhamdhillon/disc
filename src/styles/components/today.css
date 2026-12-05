@@ -168,6 +168,12 @@
     animation: sheet-up 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .sheet--tall { top: 90px; }
+  .sheet { overscroll-behavior: contain; }
+
+  /* Closing from a button: the sheet slides down and the dim fades, like a drag-down */
+  .sheets { display: contents; }
+  .sheets.is-closing .sheet { transform: translateY(110%) !important; transition: transform 200ms cubic-bezier(0.4, 0, 1, 1) !important; }
+  .sheets.is-closing .sheet-scrim { opacity: 0 !important; transition: opacity 200ms !important; }
   .sheet__grab { width: 40px; height: 5px; border-radius: 3px; background: #3A3842; margin: 0 auto 16px; }
   .sheet__head { text-align: center; margin-bottom: 18px; }
   .sheet__icon { display: grid; place-items: center; margin-bottom: 12px; }
@@ -251,6 +257,7 @@
   .jweek.is-now .jweek__r { color: var(--lav); }
 
   @media (prefers-reduced-motion: reduce) {
+    .sheets.is-closing .sheet, .sheets.is-closing .sheet-scrim { transition: none !important; }
     .tile.just-lit, .tile.just-lit::before, .tile.just-lit::after, .sheet, .sheet-scrim, .toast { animation: none; }
     .tile:active, .sq, .drop-water { transition: none; }
   }

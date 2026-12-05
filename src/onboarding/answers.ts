@@ -106,7 +106,7 @@ export function saveAnswers(answers: Answers, step: number): void {
 }
 
 export function clearAnswers(): void {
-  try { localStorage.removeItem(KEY) } catch { /* ignore */ }
+  try { localStorage.removeItem(KEY); localStorage.removeItem('disc.setup.furthest') } catch { /* ignore */ }
 }
 
 export const containerMl: Record<Container, number> = { glass: 250, small: 500, sipper: 750, big: 1000 }

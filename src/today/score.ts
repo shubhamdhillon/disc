@@ -74,7 +74,8 @@ export function evalDay(ctx: Ctx, key: string): DayEval {
     tooLittle: false, anyLogged: loggedAnything(log), unanswered: [] as string[], skippedWorkout: false, madeUpLater: false,
   }
   if (key > ctx.today) return { ...base, state: 'future' }
-  if (key < j.start) return { ...base, state: 'before' }
+  // Before the journey starts nothing is scored, except that today (a practice day) can still be looked at
+  if (key < j.start && !open) return { ...base, state: 'before' }
 
   const unanswered = plan.meals.filter(m => !log.meals[m.id]).map(m => m.id)
   let eaten = 0

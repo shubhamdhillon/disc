@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import BackButton from '../components/BackButton'
+import { navigate, useSwipeNav } from '../lib/swipeNav'
 import { OptionRows, toggle, type Option } from '../components/inputs/Options'
 import Wheel, { range } from '../components/inputs/Wheel'
 import { PlanReading, PlanUpload } from '../components/PlanUpload'
@@ -354,6 +355,9 @@ const STEPS: Step[] = [
   },
 ]
 
+const FURTHEST = 'disc.setup.furthest'
+const readFurthest = () => { try { return Number(localStorage.getItem(FURTHEST) ?? 0) || 0 } catch { return 0 } }
+
 /** `only` opens a single screen to change one thing, then hands back. Used by Edit on the summary. */
 export default function Onboarding({ onExit, onDone, only }: { onExit: () => void; onDone: (a: Answers) => void; only?: string }) {
   const saved = useMemo(loadAnswers, [])
@@ -364,6 +368,11 @@ export default function Onboarding({ onExit, onDone, only }: { onExit: () => voi
     return at >= 0 ? at : Math.min(saved.step, steps.length - 1)
   })
   const step = steps[Math.min(index, steps.length - 1)]
+  // The furthest screen reached, so swiping in from the right can go forward again
+  const [furthest, setFurthest] = useState(() => Math.max(index, readFurthest()))
+  useEffect(() => {
+    if (index > furthest) { setFurthest(index); try { localStorage.setItem(FURTHEST, String(index)) } catch { /* ignore */ } }
+  }, [index, furthest])
 
   useEffect(() => { saveAnswers(answers, only ? saved.step : index) }, [answers, index, only, saved.step])
 
@@ -372,8 +381,14 @@ export default function Onboarding({ onExit, onDone, only }: { onExit: () => voi
     const a = answers
     if (only) onDone(a)
     else if (index + 1 < steps.length) setIndex(index + 1)
-    else onDone(a)
+    else {
+      try { localStorage.setItem(FURTHEST, String(steps.length)) } catch { /* ignore */ }
+      onDone(a)
+    }
   }
+  // Forward only to screens already reached, and only when this one is answered
+  const canForward = !only && !step.auto && step.ready(answers) && index < Math.max(furthest, readFurthest())
+  useSwipeNav({ forward: canForward ? next : undefined })
   // Going back skips screens that run by themselves, such as the plan being read
   const back = () => {
     if (only) return onDone(answers)
@@ -413,8 +428,8 @@ export default function Onboarding({ onExit, onDone, only }: { onExit: () => voi
       <div className={`question__body${bare ? ' question__body--result' : ''}`}>{step.body(answers, set, { next, back })}</div>
       {!step.auto && (
         <div className="question__footer">
-          <button className="button" disabled={!step.ready(answers)} onClick={next}>{only ? 'Done' : 'Continue'}</button>
-          {step.optional && <button className="text-button" onClick={next}>Skip for now</button>}
+          <button className="button" disabled={!step.ready(answers)} onClick={() => navigate('forward', next)}>{only ? 'Done' : 'Continue'}</button>
+          {step.optional && <button className="text-button" onClick={() => navigate('forward', next)}>Skip for now</button>}
         </div>
       )}
     </main>

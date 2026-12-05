@@ -8,6 +8,7 @@ import PlanReveal from './screens/PlanReveal'
 import Email, { AFTER_GOOGLE } from './screens/Email'
 import Code from './screens/Code'
 import Home from './screens/Home'
+import { startEdgeSwipes, startHardwareBack } from './lib/swipeNav'
 import { canPromptInstall, isDesktop, isInstalled, promptInstall } from './lib/device'
 import DesktopFrame from './components/DesktopFrame'
 import { supabase } from './lib/supabase'
@@ -53,6 +54,11 @@ export default function App() {
   }, [])
 
   // Read through a ref so the splash timer isn't restarted when the session loads
+  // Edge swipes for back and forward, anywhere in the app
+  const appRef = useRef<HTMLDivElement>(null)
+  useEffect(() => (appRef.current ? startEdgeSwipes(appRef.current) : undefined), [])
+  useEffect(() => startHardwareBack(), [])
+
   const signedInRef = useRef(signedInAs)
   signedInRef.current = signedInAs
   const afterSplash = useCallback(() => setScreen(signedInRef.current ? 'in' : 'welcome'), [])
@@ -103,7 +109,7 @@ export default function App() {
   }
 
   const app = (
-    <div className="app" data-ground="charcoal">
+    <div className="app" data-ground="charcoal" ref={appRef}>
       <StickerDefs />
       {(screen === 'welcome' || (screen === 'splash' && under)) && <Welcome onStart={start} onSignIn={signIn} />}
       {screen === 'splash' && <Splash onDone={afterSplash} onLeave={splashLeaving} toWelcome={toWelcome} />}

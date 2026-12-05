@@ -18,6 +18,7 @@ import {
   type DayLog, type FoodCat, type Journal, type Size,
 } from '../today/log'
 import { evalDay, lower, makeCtx, owedWorkout } from '../today/score'
+import { navigate, useSwipeNav } from '../lib/swipeNav'
 
 type SheetState =
   | { kind: 'meal'; key: string; id: string }
@@ -78,13 +79,16 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
   const [clock, setClock] = useState(() => new Date())
   const [j, setJ] = useState<Journal>(() => loadJournal(who))
   const [tab, setTab] = useState<'today' | 'journey'>('today')
-  const [sheet, setSheet] = useState<SheetState | null>(null)
+  const [sheet, setSheetRaw] = useState<SheetState | null>(null)
+  const [closing, setClosing] = useState(false)
+  const closeToken = useRef(0)
   const [fillKey, setFillKey] = useState<string | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
   const [justLit, setJustLit] = useState<Set<string>>(() => new Set())
   const [hint, setHint] = useState(() => { try { return !localStorage.getItem(HINT) } catch { return false } })
   const jRef = useRef(j)
   jRef.current = j
+  const setSheet = (next: SheetState) => { closeToken.current++; setClosing(false); setSheetRaw(next) }
 
   // The clock moves every half minute and whenever the app comes back to the front
   useEffect(() => {
@@ -95,6 +99,11 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
     window.addEventListener('focus', tick)
     return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', vis); window.removeEventListener('focus', tick) }
   }, [])
+
+  // Swiping in from the left leaves "Filling in" or goes from Journey back to Today
+  useSwipeNav({
+    back: fillKey ? () => setFillKey(null) : tab === 'journey' ? () => setTab('today') : undefined,
+  })
 
   const today = todayKey(clock)
   const ctx = useMemo(() => makeCtx(a, j, today, minutesNow(clock)), [a, j, today, clock])
@@ -203,7 +212,7 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
     },
     waterHold: () => setSheet({ kind: 'water', key: viewKey }),
     dayTap: (key: string) => setSheet({ kind: 'day', key }),
-    exitFill: () => setFillKey(null),
+    exitFill: () => navigate('back', () => setFillKey(null)),
   }
 
   /* The night question, and the morning after. Only when nothing else is open. */
@@ -227,7 +236,12 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
     return () => window.clearTimeout(t)
   }, [ctx, sheet, fillKey, tab, today])
 
-  const close = () => setSheet(null)
+  // Closing slides the sheet away first; opening another sheet cancels that
+  const close = () => {
+    const token = ++closeToken.current
+    setClosing(true)
+    window.setTimeout(() => { if (closeToken.current === token) { setSheetRaw(null); setClosing(false) } }, 200)
+  }
 
   function renderSheet() {
     if (!sheet) return null
@@ -278,7 +292,7 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
       case 'day':
         return <DaySheet ctx={ctx} dayKey={sheet.key} onClose={close}
           onWalk={() => setSheet({ kind: 'walk', key: sheet.key })}
-          onFill={() => { setFillKey(sheet.key); setTab('today'); close() }} />
+          onFill={() => { const k = sheet.key; setSheetRaw(null); setClosing(false); navigate('forward', () => { setFillKey(k); setTab('today') }) }} />
       case 'week':
         return <WeekSheet ctx={ctx} monday={sheet.monday} onClose={close} onDay={key => setSheet({ kind: 'day', key })} />
       case 'walk':
@@ -327,7 +341,7 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
         </button>
       </nav>
 
-      {renderSheet()}
+      <div className={`sheets ${closing ? 'is-closing' : ''}`}>{renderSheet()}</div>
     </main>
   )
 }
