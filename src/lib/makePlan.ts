@@ -35,7 +35,8 @@ export async function makePlan(a: Answers, again = 0): Promise<ReadPlanResult> {
   try {
     res = await fetch('/api/make-plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal })
   } catch {
-    throw new MakePlanError("Couldn't reach us. Check your internet and try again.")
+    // Only blame the connection when the phone really is offline
+    throw new MakePlanError(navigator.onLine === false ? "You're offline. Try again once you're back." : ctrl.signal.aborted ? 'That took too long. Try again.' : "That didn't go through. Try again.")
   } finally {
     window.clearTimeout(timer)
   }

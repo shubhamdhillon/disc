@@ -84,7 +84,7 @@ export async function readPlan(files: File[]): Promise<ReadPlanResult> {
   try {
     res = await fetch('/api/read-plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
   } catch {
-    throw new ReadPlanError("Couldn't reach us. Check your internet and try again.")
+    throw new ReadPlanError(navigator.onLine === false ? "You're offline. Try again once you're back." : "That didn't go through. Try again.")
   }
   if (!res.ok) {
     const { error } = await res.json().catch(() => ({ error: '' }))
