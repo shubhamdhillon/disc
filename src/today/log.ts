@@ -6,9 +6,11 @@
 import { WEEKDAYS, type Weekday } from './plan'
 
 export type MealStatus = 'done' | 'swap' | 'skip'
-export interface MealLog { status: MealStatus; at: number; cat?: FoodCat; size?: Size; kcal?: number }
+/** What he typed or said, and how it was read. Only on food the reader estimated. */
+export interface FoodNote { name?: string; text?: string; items?: { name: string; kcal: number }[] }
+export interface MealLog extends FoodNote { status: MealStatus; at: number; cat?: FoodCat; size?: Size; kcal?: number }
 export interface WorkoutLog { status: 'done' | 'skip' | 'excused' | 'planned'; at?: number; makeupFor?: string }
-export interface Extra { cat: FoodCat; size: Size; kcal: number; at: number }
+export interface Extra extends FoodNote { cat: FoodCat; size?: Size; kcal: number; at: number }
 export interface Walk { min: number; at: number }
 
 export interface DayLog {
@@ -26,7 +28,7 @@ export interface Journal {
   days: Record<string, DayLog>
 }
 
-export type FoodCat = 'pizza' | 'burger' | 'fried' | 'sweets' | 'packaged' | 'drinks' | 'takeaway' | 'other'
+export type FoodCat = 'home' | 'fruit' | 'pizza' | 'burger' | 'fried' | 'sweets' | 'packaged' | 'drinks' | 'takeaway' | 'other'
 export type Size = 0 | 1 | 2
 
 export const emptyDay = (): DayLog => ({ meals: {}, water: 0, extras: [], walks: [] })

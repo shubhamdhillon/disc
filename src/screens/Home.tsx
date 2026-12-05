@@ -10,14 +10,14 @@ import { TodayView } from '../today/TodayView'
 import { Tour, type TourStep } from '../today/Tour'
 import { JourneyView } from '../today/JourneyView'
 import {
-  DaySheet, FoodSheet, MealSheet, NightSheet, PlusSheet, RestSheet, WalkSheet, WaterSheet, WeekSheet, WorkoutSheet,
+  DaySheet, FoodSheet, MealSheet, NightSheet, PlusSheet, RestSheet, WalkSheet, WaterSheet, WeekSheet, WorkoutSheet, type FoodEntry,
 } from '../today/sheets'
 import { Sheet, SheetButton, SheetHead } from '../today/Sheet'
-import { catOf, kcalOf, SIZES } from '../today/food'
+import { catOf, SIZES } from '../today/food'
 import { fmtTime, MEAL_COLOR, shortName } from '../today/plan'
 import {
   addDays, dayLog, loadJournal, minutesNow, saveJournal, todayKey, withDay,
-  type DayLog, type FoodCat, type Journal, type Size,
+  type DayLog, type Journal,
 } from '../today/log'
 import { evalDay, lower, makeCtx, owedWorkout } from '../today/score'
 import { navigate, useSwipeNav } from '../lib/swipeNav'
@@ -171,8 +171,8 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
   const mealClear = (key: string, id: string) => change(key, d => { const meals = { ...d.meals }; delete meals[id]; return { ...d, meals } })
   const mealSkip = (key: string, id: string) =>
     change(key, d => ({ ...d, meals: { ...d.meals, [id]: { status: 'skip', at: at() } } }), { text: `${mealName(key, id)} skipped`, ...mealIcon(key, id) })
-  const mealSwap = (key: string, id: string, cat: FoodCat, size: Size) =>
-    change(key, d => ({ ...d, meals: { ...d.meals, [id]: { status: 'swap', at: at(), cat, size, kcal: kcalOf(cat, size) } } }), { text: `${mealName(key, id)} logged`, icon: catOf(cat).icon, color: catOf(cat).color })
+  const mealSwap = (key: string, id: string, f: FoodEntry) =>
+    change(key, d => ({ ...d, meals: { ...d.meals, [id]: { status: 'swap', at: at(), ...f } } }), { text: `${mealName(key, id)} logged`, icon: catOf(f.cat).icon, color: catOf(f.cat).color })
   const dismiss = (key: string, id: string) => change(key, d => ({ ...d, dismissed: [...(d.dismissed ?? []), id] }))
 
   /* Workout */
@@ -290,9 +290,9 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
         return <FoodSheet ctx={ctx} mode={sheet.mode}
           title={sheet.mode === 'swap' && sheet.mealId ? `What did you have for ${lower(mealName(sheet.key, sheet.mealId))}?` : undefined}
           onClose={close}
-          onPick={(cat, size) => {
-            if (sheet.mode === 'swap' && sheet.mealId) mealSwap(sheet.key, sheet.mealId, cat, size)
-            else change(sheet.key, d => ({ ...d, extras: [...d.extras, { cat, size, kcal: kcalOf(cat, size), at: at() }] }), { text: 'Extra logged', icon: catOf(cat).icon, color: catOf(cat).color })
+          onPick={f => {
+            if (sheet.mode === 'swap' && sheet.mealId) mealSwap(sheet.key, sheet.mealId, f)
+            else change(sheet.key, d => ({ ...d, extras: [...d.extras, { ...f, at: at() }] }), { text: `${f.name ?? 'Extra'} logged`, icon: catOf(f.cat).icon, color: catOf(f.cat).color })
             close()
           }} />
       case 'workout': {
@@ -341,10 +341,15 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
         const c = catOf(x.cat)
         return (
           <Sheet onClose={close} label={c.label}>
-            <SheetHead icon={<Art name={c.icon} color={c.color} size={40} />} title={c.label}
-              line={`${SIZES[x.size].label}, logged at ${fmtTime(x.at % 1440)}.`} />
+            <SheetHead icon={<Art name={c.icon} color={c.color} size={40} />} title={x.name ?? c.label}
+              line={x.name ? `About ${Math.round(x.kcal / 10) * 10} calories, logged at ${fmtTime(x.at % 1440)}.` : `${SIZES[x.size ?? 1].label}, logged at ${fmtTime(x.at % 1440)}.`} />
+            {x.items && x.items.length > 1 && (
+              <div className="ds-rows fs-items">
+                {x.items.map((i, k) => <div key={k} className="ds-row"><b>{i.name}</b><span>{i.kcal.toLocaleString('en-IN')}</span></div>)}
+              </div>
+            )}
             <SheetButton kind="main" onClick={() => {
-              change(sheet.key, d => ({ ...d, extras: d.extras.filter((_, k) => k !== sheet.index) }), { text: 'Extra removed', icon: c.icon, color: c.color })
+              change(sheet.key, d => ({ ...d, extras: d.extras.filter((_, k) => k !== sheet.index) }), { text: `${x.name ?? 'Extra'} removed`, icon: c.icon, color: c.color })
               close()
             }}>Remove it</SheetButton>
             <SheetButton kind="quiet" onClick={close}>Keep it</SheetButton>

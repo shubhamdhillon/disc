@@ -29,10 +29,16 @@ export function Sheet({ onClose, children, label, tall = false }: { onClose: () 
 
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null
-    ref.current?.focus({ preventScroll: true })
+    // A field inside that focused itself (to bring up the keyboard) keeps the focus
+    if (!ref.current?.contains(document.activeElement)) ref.current?.focus({ preventScroll: true })
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') dismiss.current() }
     window.addEventListener('keydown', key)
-    return () => { window.removeEventListener('keydown', key); prev?.focus?.({ preventScroll: true }) }
+    return () => {
+      window.removeEventListener('keydown', key)
+      // Hand focus back, unless the next sheet has already taken it (a text box that brought up the keyboard)
+      const now = document.activeElement
+      if (!now || now === document.body || ref.current?.contains(now) || !now.isConnected) prev?.focus?.({ preventScroll: true })
+    }
   }, [])
 
   // Drag down to close. Starts only from the top of the sheet's scroll, so long sheets still scroll.
@@ -42,6 +48,8 @@ export function Sheet({ onClose, children, label, tall = false }: { onClose: () 
     let y0 = 0, x0 = 0, dy = 0, active = false, dragging = false, lastY = 0, lastT = 0, vel = 0
     const onStart = (e: TouchEvent) => {
       if (e.touches.length !== 1 || leaving.current) { active = false; return }
+      // Dragging inside a text box selects text, it never closes the sheet
+      if ((e.target as Element).closest?.('textarea, input')) { active = false; return }
       active = el.scrollTop <= 0
       dragging = false
       y0 = lastY = e.touches[0].clientY; x0 = e.touches[0].clientX; lastT = performance.now(); dy = 0; vel = 0

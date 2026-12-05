@@ -2,7 +2,7 @@
 import { Art, WaterDrop } from './Art'
 import { useHold } from './useHold'
 import { WeekStrip } from './Week'
-import { catOf, SIZES } from './food'
+import { catOf } from './food'
 import { fmtTime, MEAL_COLOR, shortName, type MealPlan } from './plan'
 import { mondayOf, type Extra, type MealLog } from './log'
 import { dayName, evalDay, evalWeek, fmtShortDate, header, owedWorkout, type Ctx } from './score'
@@ -112,10 +112,12 @@ function ExtraTile({ x, wide, onOpen }: { x: Extra; wide: boolean; onOpen: () =>
   const c = catOf(x.cat)
   return (
     <button className={`tile hold ${wide ? 'tile--wide' : ''}`} style={{ '--c': c.color } as React.CSSProperties}
-      aria-label={`Extra, ${c.label}, ${SIZES[x.size].label.toLowerCase()}, at ${fmtTime(x.at % 1440)}`} {...hold}>
+      aria-label={`Extra, ${x.name ?? c.label}, at ${fmtTime(x.at % 1440)}`} {...hold}>
       <span className="tile__icon"><Art name={c.icon} color={c.color} /></span>
-      <b className="tile__name">{c.label}</b>
-      <span className="tile__sub tile__sub--warm">{TILE_SIZE[x.size]} · <span className="nowrap">{fmtTime(x.at % 1440)}</span></span>
+      <b className="tile__name">{x.name ?? c.label}</b>
+      <span className="tile__sub tile__sub--warm">
+        {x.name ? `${Math.round(x.kcal / 10) * 10} cal` : TILE_SIZE[x.size ?? 1]} · <span className="nowrap">{fmtTime(x.at % 1440)}</span>
+      </span>
     </button>
   )
 }
@@ -134,7 +136,7 @@ function MealTile({ m, l, first, late, lit, wide, onTap, onHold }: {
   } else if (l?.status === 'swap' && l.cat) {
     const c = catOf(l.cat)
     icon = <Art name={c.icon} color={c.color} />
-    sub = <span className="tile__sub tile__sub--warm">Had {c.short} instead</span>
+    sub = <span className="tile__sub tile__sub--warm">Had {l.name ? l.name.toLowerCase() : c.short} instead</span>
   } else if (l?.status === 'skip') {
     icon = <Art name={m.icon} color={color} muted />
     sub = <span className="tile__sub">Skipped</span>

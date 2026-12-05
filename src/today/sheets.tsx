@@ -1,11 +1,12 @@
 /* Every sheet Today and Journey open. Copy follows the Today spec. */
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Sheet, SheetButton, SheetHead } from './Sheet'
 import { Art, WaterDrop } from './Art'
 import { DaySquare } from './Week'
-import { CATS, SIZES, catOf, kcalOf } from './food'
+import { PICKS, SIZES, catOf, kcalOf } from './food'
+import { canRecord, readFood, ReadFoodError, startRecording, type FoodRead, type Recording } from '../lib/readFood'
 import { fmtTime, MEAL_COLOR, shortName } from './plan'
-import { addDays, type FoodCat, type Size } from './log'
+import { addDays, type FoodCat, type FoodNote, type Size } from './log'
 import {
   coachNote, dayLine, dayName, dayTitle, evalDay, evalWeek, fmtDate, lower, projectToday, relDay, wayBack,
   type Ctx, type DayEval,
@@ -22,7 +23,7 @@ function rowsFor(ctx: Ctx, e: DayEval) {
     const icon = <Art name={l?.status === 'swap' && l.cat ? catOf(l.cat).icon : m.icon} color={l?.status === 'swap' && l.cat ? catOf(l.cat).color : MEAL_COLOR[m.icon]} size={22} muted={l?.status === 'skip'} />
     if (future) rows.push({ icon, name: shortName(m.name), value: fmtTime(m.time), tone: 'dim' })
     else if (l?.status === 'done') rows.push({ icon, name: shortName(m.name), value: 'On plan' })
-    else if (l?.status === 'swap') rows.push({ icon, name: shortName(m.name), value: `${catOf(l.cat ?? 'other').label} instead`, tone: 'warm' })
+    else if (l?.status === 'swap') rows.push({ icon, name: shortName(m.name), value: `${l.name ?? catOf(l.cat ?? 'other').label} instead`, tone: 'warm' })
     else if (l?.status === 'skip') rows.push({ icon, name: shortName(m.name), value: 'Skipped', tone: 'dim' })
     else if (open) rows.push({ icon, name: shortName(m.name), value: ctx.now > m.time + 90 ? `Was at ${fmtTime(m.time)}` : fmtTime(m.time), tone: 'dim' })
     else rows.push({ icon, name: shortName(m.name), value: 'Not logged', tone: 'dim' })
@@ -44,7 +45,7 @@ function rowsFor(ctx: Ctx, e: DayEval) {
   }
   for (const x of e.log.extras) {
     const c = catOf(x.cat)
-    rows.push({ icon: <Art name={c.icon} color={c.color} size={22} />, name: c.label, value: 'Extra', tone: 'warm' })
+    rows.push({ icon: <Art name={c.icon} color={c.color} size={22} />, name: x.name ?? c.label, value: 'Extra', tone: 'warm' })
   }
   for (const wk of e.log.walks) rows.push({ icon: <Art name="sneaker-move" color="#1AB18E" size={22} />, name: 'Walk', value: `${wk.min} min` })
   return rows
@@ -150,7 +151,7 @@ export function MealSheet({ ctx, dayKey, mealId, onClose, onAte, onUnmark, onEls
   if (!m) return null
   const l = e.log.meals[mealId]
   const line = l?.status === 'done' ? `Eaten at ${fmtTime(l.at % 1440)}`
-    : l?.status === 'swap' ? `Had ${catOf(l.cat ?? 'other').short} instead`
+    : l?.status === 'swap' ? `Had ${l.name ? l.name.toLowerCase() : catOf(l.cat ?? 'other').short} instead`
     : l?.status === 'skip' ? 'Skipped'
     : `Planned for ${fmtTime(m.time)}`
   return (
@@ -241,66 +242,255 @@ export function WalkSheet({ ctx, dayKey, onClose, onLog }: { ctx: Ctx; dayKey: s
   )
 }
 
-/* ---------- Food: what did you have, how much, and can I eat this ---------- */
+/* ---------- Food: type it or say it ---------- */
+
+/** What gets logged: an estimate from the reader, or a quick pick when it can't be reached. */
+export interface FoodEntry extends FoodNote { cat: FoodCat; kcal: number; size?: Size }
+
+const MAX_TALK = 30   // seconds
+
+/** What eating this now would cost today, in the same words everywhere. */
+function askVerdict(ctx: Ctx, kcal: number): { cost: number; line: string } {
+  const e = evalDay(ctx, ctx.today)
+  const remaining = e.plan.meals.filter(m => !e.log.meals[m.id]).reduce((s, m) => s + m.kcal, 0)
+  const projected = e.eaten + remaining
+  const before = Math.max(0, projected - ctx.coach.target)
+  const after = Math.max(0, projected + kcal - ctx.coach.target)
+  const cost = (after - before) / ctx.coach.unit
+  const line = cost < 0.1 ? 'That fits today.'
+    : cost < 0.35 ? 'That would cost a little.'
+    : cost < 0.65 ? 'That would cost about half a day.'
+    : cost < 1.5 ? 'That would cost about a day.'
+    : `That would cost about ${Math.round(cost)} days.`
+  return { cost, line }
+}
+
+/** Food he's had before, newest first, so a repeat is one tap and needs no checking. */
+function recentFoods(ctx: Ctx, max = 4): FoodEntry[] {
+  const out: FoodEntry[] = []
+  const seen = new Set<string>()
+  for (const key of Object.keys(ctx.j.days).sort().reverse().slice(0, 21)) {
+    const d = ctx.j.days[key]
+    const notes: (FoodEntry & { at: number })[] = [
+      ...d.extras.map(x => ({ ...x })),
+      ...Object.values(d.meals).filter(m => m.status === 'swap' && m.cat && m.kcal !== undefined).map(m => ({ cat: m.cat!, kcal: m.kcal!, name: m.name, text: m.text, items: m.items, at: m.at })),
+    ].sort((a, b) => b.at - a.at)
+    for (const n of notes) {
+      if (!n.name || seen.has(n.name.toLowerCase())) continue
+      seen.add(n.name.toLowerCase())
+      out.push({ cat: n.cat, kcal: n.kcal, name: n.name, text: n.text, items: n.items })
+      if (out.length >= max) return out
+    }
+  }
+  return out
+}
+
+const about = (kcal: number) => `About ${(Math.round(kcal / 10) * 10).toLocaleString('en-IN')} calories`
 
 export function FoodSheet({ ctx, mode, title, onClose, onPick }: {
-  ctx: Ctx; mode: 'swap' | 'extra' | 'ask'; title?: string; onClose: () => void; onPick: (cat: FoodCat, size: Size) => void
+  ctx: Ctx; mode: 'swap' | 'extra' | 'ask'; title?: string; onClose: () => void; onPick: (f: FoodEntry) => void
 }) {
+  type Stage = 'write' | 'listen' | 'reading' | 'result' | 'size'
+  const [stage, setStage] = useState<Stage>('write')
+  const [text, setText] = useState('')
+  const [note, setNote] = useState('')
+  const [picks, setPicks] = useState(false)          // the reader couldn't be reached: offer quick picks
+  const [entry, setEntry] = useState<FoodEntry | null>(null)
+  const [read, setRead] = useState<FoodRead | null>(null)
+  const [spoken, setSpoken] = useState(false)
   const [cat, setCat] = useState<FoodCat | null>(null)
-  const [ask, setAsk] = useState<{ cat: FoodCat; size: Size } | null>(null)
-  const heading = title ?? (mode === 'ask' ? 'What are you thinking of?' : mode === 'extra' ? 'What did you have?' : 'What did you have instead?')
+  const [secs, setSecs] = useState(0)
+  const rec = useRef<Recording | null>(null)
+  const box = useRef<HTMLTextAreaElement>(null)
+  const heading = title ?? (mode === 'ask' ? 'Can I eat this?' : 'What did you have?')
+  const recent = useMemo(() => recentFoods(ctx), [ctx])
+  const hint = mode === 'ask' ? 'Say what and how much.' : 'Type it or say it, with how much.'
+  const example = mode === 'ask' ? 'Like 2 gulab jamuns' : 'Like 2 rotis, dal and a bowl of curd'
 
-  if (ask) {
-    const c = catOf(ask.cat)
-    const k = kcalOf(ask.cat, ask.size)
-    const e = evalDay(ctx, ctx.today)
-    const remaining = e.plan.meals.filter(m => !e.log.meals[m.id]).reduce((s, m) => s + m.kcal, 0)
-    const projected = e.eaten + remaining
-    const before = Math.max(0, projected - ctx.coach.target)
-    const after = Math.max(0, projected + k - ctx.coach.target)
-    const cost = (after - before) / ctx.coach.unit
-    const verdict = cost < 0.1 ? 'That fits today.'
-      : cost < 0.35 ? 'That would cost a little.'
-      : cost < 0.65 ? 'That would cost about half a day.'
-      : cost < 1.5 ? 'That would cost about a day.'
-      : `That would cost about ${Math.round(cost)} days.`
-    return (
-      <Sheet onClose={onClose} label="Can I eat this?">
-        <SheetHead icon={<Art name={c.icon} color={c.color} size={44} />} title={verdict} line={cost < 0.1 ? 'Enjoy it.' : c.swap} />
-        <SheetButton kind="main" onClick={() => onPick(ask.cat, ask.size)}>I'll eat it</SheetButton>
-        <SheetButton onClick={onClose}>I'll skip it</SheetButton>
-      </Sheet>
-    )
+  useEffect(() => () => rec.current?.cancel(), [])
+  useEffect(() => {
+    if (stage !== 'listen') return
+    const t = window.setInterval(() => setSecs(n => n + 1), 1000)
+    return () => window.clearInterval(t)
+  }, [stage])
+  useEffect(() => { if (stage === 'listen' && secs >= MAX_TALK) void stopTalking() })   // a long ramble stops by itself
+
+  async function check(input: { text: string } | { audio: { data: string; mimeType: string } }) {
+    setStage('reading'); setNote('')
+    try {
+      const r = await readFood(input)
+      if (r.notFood) {
+        if (r.heard) setText(r.heard)
+        setNote("That doesn't sound like food. Try again with what you had.")
+        setStage('write'); return
+      }
+      setRead(r)
+      setEntry({ cat: r.cat, kcal: r.kcal, name: r.name, text: r.heard ?? ('text' in input ? input.text : undefined), items: r.items.map(i => ({ name: i.name, kcal: i.kcal })) })
+      if (r.heard && !('text' in input)) setText(r.heard)
+      setStage('result')
+    } catch (e) {
+      const err = e instanceof ReadFoodError ? e : new ReadFoodError("Couldn't check that right now. Pick the closest one for now.")
+      setNote(err.message); setPicks(err.fallback); setStage('write')
+    }
   }
 
-  if (cat) {
+  async function startTalking() {
+    setNote('')
+    try {
+      rec.current = await startRecording()
+      setSecs(0); setSpoken(true); setStage('listen')
+    } catch {
+      setNote("Couldn't use the mic. Type it instead, or allow the mic in Settings.")
+    }
+  }
+  async function stopTalking() {
+    const r = rec.current
+    if (!r) return
+    rec.current = null
+    setStage('reading')
+    try { await check({ audio: await r.stop() }) }
+    catch { setNote("Couldn't hear that. Try again, or type it."); setStage('write') }
+  }
+  function cancelTalking() { rec.current?.cancel(); rec.current = null; setStage('write') }
+
+  /* Picked from the quick picks, then a size */
+  function picked(c: FoodCat, size: Size) {
+    const f: FoodEntry = { cat: c, size, kcal: kcalOf(c, size) }
+    if (mode === 'ask') { setRead(null); setEntry(f); setStage('result') }
+    else onPick(f)
+  }
+
+  if (stage === 'size' && cat) {
     const c = catOf(cat)
     return (
       <Sheet onClose={onClose} label="How much?">
         <SheetHead icon={<Art name={c.icon} color={c.color} size={40} />} title="How much?" line={c.examples} />
         <div className="choice-list">
-          {SIZES.map(s => (
-            <button key={s.id} className="choice choice--row" onClick={() => mode === 'ask' ? setAsk({ cat, size: s.id }) : onPick(cat, s.id)}>{s.label}</button>
-          ))}
+          {SIZES.map(s => <button key={s.id} className="choice choice--row" onClick={() => picked(cat, s.id)}>{s.label}</button>)}
         </div>
-        <SheetButton kind="quiet" onClick={() => setCat(null)}>Back</SheetButton>
+        <SheetButton kind="quiet" onClick={() => setStage('write')}>Back</SheetButton>
       </Sheet>
     )
   }
 
+  if (stage === 'result' && entry) {
+    const c = catOf(entry.cat)
+    const name = entry.name ?? c.label
+    const items = entry.items ?? []
+    const again = () => setStage('write')   // the box comes back focused, so the keyboard comes up straight away
+    if (mode === 'ask') {
+      const v = askVerdict(ctx, entry.kcal)
+      const lighter = read?.lighter || (read ? '' : c.swap)
+      return (
+        <Sheet onClose={onClose} label="Can I eat this?">
+          <SheetHead icon={<Art name={c.icon} color={c.color} size={44} />} title={v.line} line={`${name}, ${about(entry.kcal).toLowerCase()}.`} />
+          {items.length > 1 && <FoodItems items={items} />}
+          {v.cost >= 0.1 && lighter && <p className="fs-lighter">{lighter}</p>}
+          {/* When it fits, eating it is the easy choice. When it costs, skipping is. */}
+          {v.cost < 0.1 ? (
+            <>
+              <SheetButton kind="main" onClick={() => onPick(entry)}>I'll eat it</SheetButton>
+              <SheetButton onClick={onClose}>I'll skip it</SheetButton>
+            </>
+          ) : (
+            <>
+              <SheetButton kind="main" onClick={onClose}>I'll skip it</SheetButton>
+              <SheetButton onClick={() => onPick(entry)}>I'll eat it</SheetButton>
+            </>
+          )}
+          {read && <SheetButton kind="quiet" onClick={again}>Change it</SheetButton>}
+        </Sheet>
+      )
+    }
+    return (
+      <Sheet onClose={onClose} label={name}>
+        <SheetHead icon={<Art name={c.icon} color={c.color} size={44} />} title={name} line={`${about(entry.kcal)}.`} />
+        {spoken && entry.text && <p className="fs-heard">“{entry.text}”</p>}
+        {items.length > 1 && <FoodItems items={items} />}
+        <SheetButton kind="main" onClick={() => onPick(entry)}>Add it</SheetButton>
+        <SheetButton kind="quiet" onClick={again}>Change it</SheetButton>
+      </Sheet>
+    )
+  }
+
+  const listening = stage === 'listen'
+  const busy = stage === 'reading'
   return (
-    <Sheet onClose={onClose} label={heading} tall>
-      <SheetHead title={heading} />
-      <div className="cat-grid">
-        {CATS.map(c => (
-          <button key={c.id} className="cat" onClick={() => setCat(c.id)}>
-            <Art name={c.icon} color={c.color} size={30} />
-            <b>{c.label}</b>
-            <span>{c.examples}</span>
+    <Sheet onClose={onClose} label={heading} tall={picks}>
+      <SheetHead title={heading} line={hint} />
+      <div className={`fs-box ${listening ? 'is-listening' : ''} ${busy ? 'is-busy' : ''}`}>
+        {listening ? (
+          <div className="fs-listen" aria-live="polite">
+            <span className="fs-listen__dot" />
+            <b>Listening</b>
+            <span className="fs-listen__time">0:{String(secs).padStart(2, '0')}</span>
+          </div>
+        ) : (
+          <textarea ref={box} className="fs-text" rows={3} value={text} placeholder={example} autoFocus={!picks}
+            disabled={busy} enterKeyHint="done" aria-label={heading}
+            onChange={e => { setText(e.target.value); if (note) setNote('') }}
+            onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (text.trim()) void check({ text: text.trim() }) } }} />
+        )}
+        {canRecord() && !busy && (
+          <button type="button" className={`fs-mic ${listening ? 'is-on' : ''}`} aria-label={listening ? 'Stop and check' : 'Say it'}
+            onClick={() => (listening ? void stopTalking() : void startTalking())}>
+            {listening ? <span className="fs-mic__stop" /> : <MicIcon />}
           </button>
-        ))}
+        )}
       </div>
+      {note && <p className="fs-note">{note}</p>}
+      {!note && !listening && !busy && !text && recent.length > 0 && (
+        <div className="fs-recent">
+          <span>Recent</span>
+          {recent.map(f => (
+            <button key={f.name} type="button" className="fs-chip" onClick={() => { setRead(null); setSpoken(false); setEntry(f); setStage('result') }}>
+              <Art name={catOf(f.cat).icon} color={catOf(f.cat).color} size={18} plain />{f.name}
+            </button>
+          ))}
+        </div>
+      )}
+      {picks && !listening && !busy && (
+        <div className="cat-grid fs-picks">
+          {PICKS.map(c => (
+            <button key={c.id} className="cat" onClick={() => { setCat(c.id); setStage('size') }}>
+              <Art name={c.icon} color={c.color} size={30} />
+              <b>{c.label}</b>
+              <span>{c.examples}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {listening ? (
+        <>
+          <SheetButton kind="main" onClick={() => void stopTalking()}>Done</SheetButton>
+          <SheetButton kind="quiet" onClick={cancelTalking}>Cancel</SheetButton>
+        </>
+      ) : (
+        <button className={`sheet-btn sheet-btn--main ${busy ? 'is-busy' : ''}`} disabled={busy || !text.trim()}
+          onClick={() => void check({ text: text.trim() })}>
+          {busy ? 'Checking' : 'Check it'}
+        </button>
+      )}
     </Sheet>
+  )
+}
+
+function FoodItems({ items }: { items: { name: string; kcal: number }[] }) {
+  return (
+    <div className="ds-rows fs-items">
+      {items.map((i, k) => (
+        <div key={k} className="ds-row"><b>{i.name}</b><span>{i.kcal.toLocaleString('en-IN')}</span></div>
+      ))}
+    </div>
+  )
+}
+
+function MicIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      <rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor" />
+      <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
   )
 }
 

@@ -254,7 +254,7 @@ export function dayLine(ctx: Ctx, e: DayEval): string {
   if (e.missed >= e.over) return e.over < 50 ? 'Meals were spot on. The gym was the part you missed.' : 'The gym was the biggest part you missed.'
   if (e.over < 250) {
     const ex = e.log.extras.at(-1) ?? Object.values(e.log.meals).find(m => m.status === 'swap')
-    const what = ex?.cat ? catOf(ex.cat).short : 'The extra'
+    const what = ex?.name ?? (ex?.cat ? catOf(ex.cat).short : 'The extra')
     return `${what.charAt(0).toUpperCase()}${what.slice(1)} cost a little.`
   }
   return `About ${Math.round(e.over / 50) * 50} calories over.`

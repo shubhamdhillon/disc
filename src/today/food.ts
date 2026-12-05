@@ -6,13 +6,16 @@ export interface Cat {
   label: string      // shown on the picker
   short: string      // "Had pizza instead"
   examples: string
-  icon: 'pizza' | 'hamburger' | 'popcorn' | 'cake' | 'package' | 'beer-bottle' | 'bowl-steam' | 'fork-knife'
+  icon: 'pizza' | 'hamburger' | 'popcorn' | 'cake' | 'package' | 'beer-bottle' | 'bowl-steam' | 'fork-knife' | 'cooking-pot' | 'orange-slice'
   color: string
   kcal: [number, number, number]
   swap: string       // the closest thing that fits, if he hasn't eaten yet
+  pick?: false       // only set by the food reader, never offered in the quick picks
 }
 
 export const CATS: Cat[] = [
+  { id: 'home', label: 'Home food', short: 'home food', examples: 'Roti, dal, sabzi, rice', icon: 'cooking-pot', color: '#F0428A', kcal: [250, 450, 700], swap: 'One roti less and more sabzi.', pick: false },
+  { id: 'fruit', label: 'Fruit or nuts', short: 'fruit', examples: 'Fruit, salad, nuts', icon: 'orange-slice', color: '#2FB344', kcal: [80, 150, 300], swap: 'A small handful is plenty.', pick: false },
   { id: 'pizza', label: 'Pizza or pasta', short: 'pizza', examples: 'Pizza, pasta, garlic bread', icon: 'pizza', color: '#F2643A', kcal: [300, 700, 1100], swap: 'Two slices with a salad is the smaller version.' },
   { id: 'burger', label: 'Burger or roll', short: 'a burger', examples: 'Burgers, rolls, sandwiches', icon: 'hamburger', color: '#E0913A', kcal: [300, 550, 850], swap: 'Skip the fries and the drink. That halves it.' },
   { id: 'fried', label: 'Fried snacks', short: 'fried snacks', examples: 'Samosa, pakora, fries, chips', icon: 'popcorn', color: '#F5A524', kcal: [200, 400, 650], swap: 'Roasted chana scratches the same itch.' },
@@ -30,4 +33,6 @@ export const SIZES: { id: Size; label: string }[] = [
 ]
 
 export const catOf = (id: FoodCat) => CATS.find(c => c.id === id) ?? CATS[CATS.length - 1]
+/** The categories offered as quick picks when the reader can't be reached. */
+export const PICKS = CATS.filter(c => c.pick !== false)
 export const kcalOf = (id: FoodCat, size: Size) => catOf(id).kcal[size]
