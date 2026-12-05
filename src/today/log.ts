@@ -7,7 +7,11 @@ import { WEEKDAYS, type Weekday } from './plan'
 
 export type MealStatus = 'done' | 'swap' | 'skip'
 /** What he typed or said, and how it was read. Only on food the reader estimated. */
-export interface FoodNote { name?: string; text?: string; items?: { name: string; kcal: number }[] }
+export interface FoodNote {
+  name?: string; text?: string; items?: { name: string; kcal: number }[]
+  /** Saved before the calories were worked out. The app finishes it by itself, then removes this. */
+  pending?: { id: string; since: number; voice?: boolean; stuck?: boolean }
+}
 export interface MealLog extends FoodNote { status: MealStatus; at: number; cat?: FoodCat; size?: Size; kcal?: number }
 export interface WorkoutLog { status: 'done' | 'skip' | 'excused' | 'planned'; at?: number; makeupFor?: string }
 export interface Extra extends FoodNote { cat: FoodCat; size?: Size; kcal: number; at: number }

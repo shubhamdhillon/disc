@@ -1,4 +1,4 @@
-import { GoogleGenAI, Type } from '@google/genai'
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai'
 
 /*
   Reads what someone ate, typed or spoken, and estimates it item by item.
@@ -8,7 +8,13 @@ import { GoogleGenAI, Type } from '@google/genai'
   Uses the same GEMINI_API_KEY as the plan reader.
 */
 
-const MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest']
+/* Fastest first. Flash-Lite answers in a second or two and has the big free allowance;
+   Flash is the backup when Lite is slow, busy or down. Each try has its own time limit,
+   so one slow model can never hold the phone waiting. */
+const TRIES = [
+  { model: 'gemini-flash-lite-latest', level: ThinkingLevel.MINIMAL, ms: 7000 },
+  { model: 'gemini-flash-latest', level: ThinkingLevel.LOW, ms: 9000 },
+]
 const MAX_AUDIO = 3 * 1024 * 1024
 const AUDIO = ['audio/wav', 'audio/mp3', 'audio/mpeg', 'audio/aac', 'audio/ogg', 'audio/flac', 'audio/webm', 'audio/mp4']
 const CATS = ['home', 'fruit', 'pizza', 'burger', 'fried', 'sweets', 'packaged', 'drinks', 'takeaway', 'other']
@@ -91,21 +97,35 @@ export async function POST(request: Request): Promise<Response> {
   parts.push({ text: PROMPT })
 
   const ai = new GoogleGenAI({ apiKey: key })
+  const ask = (t: (typeof TRIES)[number], thinking: boolean) => ai.models.generateContent({
+    model: t.model,
+    contents: [{ role: 'user', parts }],
+    config: {
+      responseMimeType: 'application/json', responseSchema: schema, temperature: 0,
+      ...(thinking ? { thinkingConfig: { thinkingLevel: t.level } } : {}),
+      httpOptions: { timeout: t.ms, retryOptions: { attempts: 1 } },
+      abortSignal: AbortSignal.timeout(t.ms),
+    },
+  })
   let busy = false
-  for (const model of MODELS) {
+  for (const t of TRIES) {
+    const began = Date.now()
     try {
-      const res = await ai.models.generateContent({
-        model,
-        contents: [{ role: 'user', parts }],
-        config: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0 },
-      })
-      return json(clean(JSON.parse(res.text ?? '{}')))
+      let res
+      try { res = await ask(t, true) }
+      catch (e) {
+        // A model that doesn't take this thinking setting says so straight away: ask again without it
+        if (!/thinking/i.test(String(e))) throw e
+        res = await ask(t, false)
+      }
+      const out = clean(JSON.parse(res.text ?? '{}'))
+      console.log(`[read-food] ${t.model} ok ${Date.now() - began}ms ${typed ? 'text' : 'voice'}`)
+      return json(out)
     } catch (e) {
       const msg = String(e)
-      // Out of free requests on this model, or the model isn't on this key: try the next one
-      if (msg.includes('429') || msg.toLowerCase().includes('quota')) { busy = true; continue }
-      if (msg.includes('404') || msg.includes('not found') || msg.includes('not available')) continue
-      return json({ error: 'failed' }, 502)
+      console.error(`[read-food] ${t.model} failed ${Date.now() - began}ms: ${msg.slice(0, 200)}`)
+      if (msg.includes('429') || msg.toLowerCase().includes('quota')) busy = true
+      // Whatever went wrong (slow, busy, down, not on this key), the next model gets a go
     }
   }
   return json({ error: busy ? 'busy' : 'failed' }, busy ? 429 : 502)

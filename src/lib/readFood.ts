@@ -1,4 +1,6 @@
-/* Sends what he ate, typed or spoken, to /api/read-food and returns the estimate. */
+/* Sends what he ate, typed or spoken, to /api/read-food and returns the estimate.
+   Nothing here ever makes him wait long or lose what he said: a slow or failed
+   check is handed to the queue (see Home), which finishes it in the background. */
 import type { FoodCat } from '../today/log'
 
 export interface FoodItem { name: string; kcal: number; protein: number }
@@ -12,36 +14,78 @@ export interface FoodRead {
   protein: number
   lighter?: string
 }
+export type FoodInput = { text: string } | { audio: { data: string; mimeType: string } }
 
+export type FailKind = 'offline' | 'network' | 'timeout' | 'busy' | 'too-long' | 'failed'
 export class ReadFoodError extends Error {
-  /** true when it's worth offering the quick picks instead (no signal, reader down) */
-  fallback: boolean
-  constructor(message: string, fallback = true) { super(message); this.fallback = fallback }
+  kind: FailKind
+  constructor(kind: FailKind) { super(kind); this.kind = kind }
+  /** Worth trying again later without asking him anything */
+  get later() { return this.kind !== 'too-long' }
 }
 
-export async function readFood(input: { text: string } | { audio: { data: string; mimeType: string } }): Promise<FoodRead> {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new ReadFoodError("You're offline. Pick the closest one for now.")
+const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false
+
+async function once(input: FoodInput, ms: number): Promise<FoodRead> {
+  if (offline()) throw new ReadFoodError('offline')
   const ctrl = new AbortController()
-  const timer = window.setTimeout(() => ctrl.abort(), 25000)
+  const timer = window.setTimeout(() => ctrl.abort(), ms)
   let res: Response
   try {
     res = await fetch('/api/read-food', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input), signal: ctrl.signal })
   } catch {
-    throw new ReadFoodError("Couldn't reach us. Pick the closest one for now.")
+    throw new ReadFoodError(ctrl.signal.aborted ? 'timeout' : offline() ? 'offline' : 'network')
   } finally {
     window.clearTimeout(timer)
   }
   if (!res.ok) {
     const { error } = await res.json().catch(() => ({ error: '' }))
-    throw new ReadFoodError(
-      error === 'busy' ? 'Too many checks right now. Pick the closest one for now.'
-      : error === 'too-long' ? 'That was a long one. Try saying it in a few words.'
-      : "Couldn't check that right now. Pick the closest one for now.",
-      error !== 'too-long',
-    )
+    throw new ReadFoodError(error === 'busy' ? 'busy' : error === 'too-long' ? 'too-long' : 'failed')
   }
   return res.json()
 }
+
+/** One check, with a quiet second go when the first one dropped or the server tripped. */
+export async function readFood(input: FoodInput, ms = 20000): Promise<FoodRead> {
+  try { return await once(input, ms) }
+  catch (e) {
+    if (!(e instanceof ReadFoodError) || (e.kind !== 'network' && e.kind !== 'failed')) throw e
+    await new Promise(r => setTimeout(r, 700))
+    return once(input, ms)
+  }
+}
+
+/* ---------- Checks still running after the sheet closed ---------- */
+
+const inflight = new Map<string, Promise<FoodRead>>()
+/** The sheet stopped waiting, but the check carries on. The queue picks it up by id. */
+export function handOff(id: string, p: Promise<FoodRead>): void {
+  inflight.set(id, p)
+  p.catch(() => { /* the queue reads the failure */ }).finally(() => window.setTimeout(() => inflight.delete(id), 60_000))
+}
+export const takeInflight = (id: string) => { const p = inflight.get(id); inflight.delete(id); return p }
+
+/* ---------- Recordings waiting to be read (kept on the phone) ---------- */
+
+function voiceDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('digin-voice', 1)
+    open.onupgradeneeded = () => open.result.createObjectStore('notes')
+    open.onsuccess = () => resolve(open.result)
+    open.onerror = () => reject(open.error)
+  })
+}
+async function voiceTx<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const db = await voiceDb()
+  return new Promise((resolve, reject) => {
+    const req = run(db.transaction('notes', mode).objectStore('notes'))
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+}
+export const saveVoice = (id: string, audio: { data: string; mimeType: string }) => voiceTx('readwrite', s => s.put(audio, id)).then(() => undefined)
+export const loadVoice = (id: string) => voiceTx<{ data: string; mimeType: string } | undefined>('readonly', s => s.get(id)).catch(() => undefined)
+export const dropVoice = (id: string) => voiceTx('readwrite', s => s.delete(id)).then(() => undefined, () => undefined)
 
 /* ---------- Voice ----------
    Records with the phone's own recorder, then turns it into a small 16 kHz WAV

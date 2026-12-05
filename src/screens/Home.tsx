@@ -13,7 +13,9 @@ import {
   DaySheet, FoodSheet, MealSheet, NightSheet, PlusSheet, RestSheet, WalkSheet, WaterSheet, WeekSheet, WorkoutSheet, type FoodEntry,
 } from '../today/sheets'
 import { Sheet, SheetButton, SheetHead } from '../today/Sheet'
-import { catOf, SIZES } from '../today/food'
+import { catOf, foodName, SIZES } from '../today/food'
+import { useFoodQueue } from '../today/useFoodQueue'
+import { dropVoice, type FoodRead } from '../lib/readFood'
 import { fmtTime, MEAL_COLOR, shortName } from '../today/plan'
 import {
   addDays, dayLog, loadJournal, minutesNow, saveJournal, todayKey, withDay,
@@ -24,7 +26,7 @@ import { navigate, useSwipeNav } from '../lib/swipeNav'
 
 type SheetState =
   | { kind: 'meal'; key: string; id: string }
-  | { kind: 'food'; key: string; mode: 'swap' | 'extra' | 'ask'; mealId?: string }
+  | { kind: 'food'; key: string; mode: 'swap' | 'extra' | 'ask'; mealId?: string; start?: string }
   | { kind: 'workout'; key: string }
   | { kind: 'rest'; key: string }
   | { kind: 'water'; key: string }
@@ -142,6 +144,16 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
       })
     }
   }, [commit])
+  // Food saved before its calories were known gets finished here, quietly
+  const sheetRef = useRef(sheet)
+  sheetRef.current = sheet
+  const saveQuiet = useCallback((next: Journal) => { saveJournal(who, next); setJ(next) }, [who])
+  const onRead = useCallback((r: FoodRead) => {
+    if (sheetRef.current) return   // never over a sheet's buttons; the tile has updated anyway
+    setToast({ id: Date.now(), text: `${r.name ?? 'Food'} · about ${Math.round(r.kcal / 10) * 10} cal`, icon: catOf(r.cat).icon, color: catOf(r.cat).color })
+  }, [])
+  useFoodQueue(jRef, saveQuiet, onRead)
+
   const light = useCallback((id: string) => {
     setJustLit(s => new Set(s).add(id))
     window.setTimeout(() => setJustLit(s => { const n = new Set(s); n.delete(id); return n }), 900)
@@ -171,8 +183,10 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
   const mealClear = (key: string, id: string) => change(key, d => { const meals = { ...d.meals }; delete meals[id]; return { ...d, meals } })
   const mealSkip = (key: string, id: string) =>
     change(key, d => ({ ...d, meals: { ...d.meals, [id]: { status: 'skip', at: at() } } }), { text: `${mealName(key, id)} skipped`, ...mealIcon(key, id) })
+  const laterMsg = (): ToastMsg => ({ text: navigator.onLine === false ? "Saved. Calories will show once you're online." : 'Saved. Working out the calories.', icon: 'fork-knife', color: '#A19FAB' })
   const mealSwap = (key: string, id: string, f: FoodEntry) =>
-    change(key, d => ({ ...d, meals: { ...d.meals, [id]: { status: 'swap', at: at(), ...f } } }), { text: `${mealName(key, id)} logged`, icon: catOf(f.cat).icon, color: catOf(f.cat).color })
+    change(key, d => ({ ...d, meals: { ...d.meals, [id]: { status: 'swap', at: at(), ...f } } }),
+      f.pending ? laterMsg() : { text: `${mealName(key, id)} logged`, icon: catOf(f.cat).icon, color: catOf(f.cat).color })
   const dismiss = (key: string, id: string) => change(key, d => ({ ...d, dismissed: [...(d.dismissed ?? []), id] }))
 
   /* Workout */
@@ -287,12 +301,17 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
           onElse={() => setSheet({ kind: 'food', key: sheet.key, mode: 'swap', mealId: sheet.id })}
           onSkip={() => { mealSkip(sheet.key, sheet.id); close() }} />
       case 'food':
-        return <FoodSheet ctx={ctx} mode={sheet.mode}
+        return <FoodSheet ctx={ctx} mode={sheet.mode} start={sheet.start}
           title={sheet.mode === 'swap' && sheet.mealId ? `What did you have for ${lower(mealName(sheet.key, sheet.mealId))}?` : undefined}
           onClose={close}
           onPick={f => {
             if (sheet.mode === 'swap' && sheet.mealId) mealSwap(sheet.key, sheet.mealId, f)
-            else change(sheet.key, d => ({ ...d, extras: [...d.extras, { ...f, at: at() }] }), { text: `${f.name ?? 'Extra'} logged`, icon: catOf(f.cat).icon, color: catOf(f.cat).color })
+            else {
+              change(sheet.key, d => ({ ...d, extras: [...d.extras, { ...f, at: at() }] }),
+                f.pending ? laterMsg() : { text: `${f.name ?? 'Extra'} logged`, icon: catOf(f.cat).icon, color: catOf(f.cat).color })
+              // Bring the new tile into view, so he sees where it went
+              window.setTimeout(() => { const el = document.querySelector('.home__scroll'); el?.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }) }, 260)
+            }
             close()
           }} />
       case 'workout': {
@@ -339,19 +358,36 @@ function HomeIn({ who, a }: { who: string; a: Answers }) {
         const x = dayLog(j, sheet.key).extras[sheet.index]
         if (!x) return null
         const c = catOf(x.cat)
+        const name = foodName(x)
+        const remove = () => {
+          change(sheet.key, d => ({ ...d, extras: d.extras.filter((_, k) => k !== sheet.index) }), { text: `${x.name ?? 'Extra'} removed`, icon: c.icon, color: c.color })
+          if (x.pending?.voice) void dropVoice(x.pending.id)
+        }
+        // Nobody could read it: one tap to say it again, with his words still there
+        if (x.pending?.stuck) {
+          return (
+            <Sheet onClose={close} label={name}>
+              <SheetHead icon={<Art name={c.icon} color={c.color} size={40} />} title="Couldn't make this out" line={x.text ? `You wrote “${x.text}”.` : 'The recording wasn’t clear.'} />
+              <SheetButton kind="main" onClick={() => {
+                commit(withDay(jRef.current, sheet.key, d => ({ ...d, extras: d.extras.filter((_, k) => k !== sheet.index) })))
+                setSheet({ kind: 'food', key: sheet.key, mode: 'extra', start: x.text })
+              }}>Tell us again</SheetButton>
+              <SheetButton kind="quiet" onClick={() => { remove(); close() }}>Remove it</SheetButton>
+            </Sheet>
+          )
+        }
         return (
-          <Sheet onClose={close} label={c.label}>
-            <SheetHead icon={<Art name={c.icon} color={c.color} size={40} />} title={x.name ?? c.label}
-              line={x.name ? `About ${Math.round(x.kcal / 10) * 10} calories, logged at ${fmtTime(x.at % 1440)}.` : `${SIZES[x.size ?? 1].label}, logged at ${fmtTime(x.at % 1440)}.`} />
+          <Sheet onClose={close} label={name}>
+            <SheetHead icon={<Art name={c.icon} color={c.color} size={40} />} title={name}
+              line={x.pending ? `Working out the calories. Logged at ${fmtTime(x.at % 1440)}.`
+                : x.name ? `About ${Math.round(x.kcal / 10) * 10} calories, logged at ${fmtTime(x.at % 1440)}.`
+                : `${SIZES[x.size ?? 1].label}, logged at ${fmtTime(x.at % 1440)}.`} />
             {x.items && x.items.length > 1 && (
               <div className="ds-rows fs-items">
                 {x.items.map((i, k) => <div key={k} className="ds-row"><b>{i.name}</b><span>{i.kcal.toLocaleString('en-IN')}</span></div>)}
               </div>
             )}
-            <SheetButton kind="main" onClick={() => {
-              change(sheet.key, d => ({ ...d, extras: d.extras.filter((_, k) => k !== sheet.index) }), { text: `${x.name ?? 'Extra'} removed`, icon: c.icon, color: c.color })
-              close()
-            }}>Remove it</SheetButton>
+            <SheetButton kind="main" onClick={() => { remove(); close() }}>Remove it</SheetButton>
             <SheetButton kind="quiet" onClick={close}>Keep it</SheetButton>
           </Sheet>
         )

@@ -1,4 +1,4 @@
-import { GoogleGenAI, Type } from '@google/genai'
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai'
 
 /*
   Makes a starting plan for someone who doesn't have one: meals for their day and
@@ -9,7 +9,12 @@ import { GoogleGenAI, Type } from '@google/genai'
   Uses the same GEMINI_API_KEY as the plan reader.
 */
 
-const MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest']
+/* A plan is worth a few more seconds, so the stronger model goes first here.
+   Each try has its own time limit and the lighter model is the backup. */
+const TRIES = [
+  { model: 'gemini-flash-latest', level: ThinkingLevel.LOW, ms: 30000 },
+  { model: 'gemini-flash-lite-latest', level: ThinkingLevel.LOW, ms: 22000 },
+]
 const ANCHORS = ['before-gym', 'after-gym', 'morning', 'midday', 'afternoon', 'evening', 'night', 'unknown']
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 const DIETS: Record<string, string> = {
@@ -149,21 +154,33 @@ export async function POST(request: Request): Promise<Response> {
   q.avoid = text(q.avoid, 120)
 
   const ai = new GoogleGenAI({ apiKey: key })
+  const ask = (t: (typeof TRIES)[number], thinking: boolean) => ai.models.generateContent({
+    model: t.model,
+    contents: [{ role: 'user', parts: [{ text: prompt(q) }] }],
+    config: {
+      responseMimeType: 'application/json', responseSchema: schema, temperature: q.again ? 0.9 : 0.4,
+      ...(thinking ? { thinkingConfig: { thinkingLevel: t.level } } : {}),
+      httpOptions: { timeout: t.ms, retryOptions: { attempts: 1 } },
+      abortSignal: AbortSignal.timeout(t.ms),
+    },
+  })
   let busy = false
-  for (const model of MODELS) {
+  for (const t of TRIES) {
+    const began = Date.now()
     try {
-      const res = await ai.models.generateContent({
-        model,
-        contents: [{ role: 'user', parts: [{ text: prompt(q) }] }],
-        config: { responseMimeType: 'application/json', responseSchema: schema, temperature: q.again ? 0.9 : 0.4 },
-      })
+      let res
+      try { res = await ask(t, true) }
+      catch (e) {
+        if (!/thinking/i.test(String(e))) throw e
+        res = await ask(t, false)
+      }
       const plan = clean(JSON.parse(res.text ?? '{}'), q)
+      console.log(`[make-plan] ${t.model} ${plan ? 'ok' : 'thin'} ${Date.now() - began}ms`)
       if (plan) return json(plan)
     } catch (e) {
       const msg = String(e)
-      if (msg.includes('429') || msg.toLowerCase().includes('quota')) { busy = true; continue }
-      if (msg.includes('404') || msg.includes('not found') || msg.includes('not available')) continue
-      return json({ error: 'failed' }, 502)
+      console.error(`[make-plan] ${t.model} failed ${Date.now() - began}ms: ${msg.slice(0, 200)}`)
+      if (msg.includes('429') || msg.toLowerCase().includes('quota')) busy = true
     }
   }
   return json({ error: busy ? 'busy' : 'failed' }, busy ? 429 : 502)

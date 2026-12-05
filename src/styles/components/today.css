@@ -24,7 +24,8 @@
     height: 100%;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: max(18px, env(safe-area-inset-top)) 18px calc(var(--nav-h) + 28px);
+    /* Room at the bottom for the nav and a toast, so the last tile is never hidden under either */
+    padding: max(18px, env(safe-area-inset-top)) 18px calc(var(--nav-h) + 84px);
   }
 
   /* Holding a tile opens its options: stop iPhone selecting text or showing its own menu */
@@ -113,6 +114,11 @@
   .meals--3 .tile__sub, .meals--3 .tile__dish { font-size: 12px; }
   .tile__sub--lav { color: var(--lav); }
   .tile__sub--warm { color: var(--warm); }
+  .tile__name--one { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile__sub--busy::before {
+    content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%;
+    border: 2px solid var(--t3); border-right-color: transparent; animation: spin 800ms linear infinite; vertical-align: -1px;
+  }
   .tile.is-muted .tile__name { color: var(--t2); }
 
   /* Lit: a thin line of the item's colour on the top edge, and light falling from it */
@@ -280,6 +286,7 @@
   .fs-listen__time { color: var(--t3); font-weight: 800; font-variant-numeric: tabular-nums; }
   @keyframes blink { 50% { opacity: 0.25; } }
   .fs-note { font-size: 14px; font-weight: 700; color: var(--warm); line-height: 1.4; margin: 10px 4px 2px; }
+  .fs-note--quiet { color: var(--t3); }
   .fs-picks { margin-top: 12px; }
   .fs-recent { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 2px 0; }
   .fs-recent > span { font-size: 13px; font-weight: 800; color: var(--t3); margin-right: 2px; }

@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Sheet, SheetButton, SheetHead } from './Sheet'
 import { Art, WaterDrop } from './Art'
 import { DaySquare } from './Week'
-import { PICKS, SIZES, catOf, kcalOf } from './food'
-import { canRecord, readFood, ReadFoodError, startRecording, type FoodRead, type Recording } from '../lib/readFood'
+import { PICKS, SIZES, catOf, foodName, kcalOf } from './food'
+import { canRecord, handOff, readFood, ReadFoodError, saveVoice, startRecording, type FoodInput, type FoodRead, type Recording } from '../lib/readFood'
 import { fmtTime, MEAL_COLOR, shortName } from './plan'
 import { addDays, type FoodCat, type FoodNote, type Size } from './log'
 import {
@@ -23,7 +23,7 @@ function rowsFor(ctx: Ctx, e: DayEval) {
     const icon = <Art name={l?.status === 'swap' && l.cat ? catOf(l.cat).icon : m.icon} color={l?.status === 'swap' && l.cat ? catOf(l.cat).color : MEAL_COLOR[m.icon]} size={22} muted={l?.status === 'skip'} />
     if (future) rows.push({ icon, name: shortName(m.name), value: fmtTime(m.time), tone: 'dim' })
     else if (l?.status === 'done') rows.push({ icon, name: shortName(m.name), value: 'On plan' })
-    else if (l?.status === 'swap') rows.push({ icon, name: shortName(m.name), value: `${l.name ?? catOf(l.cat ?? 'other').label} instead`, tone: 'warm' })
+    else if (l?.status === 'swap') rows.push({ icon, name: shortName(m.name), value: l.pending?.stuck ? 'Needs a fix' : `${foodName(l)} instead`, tone: 'warm' })
     else if (l?.status === 'skip') rows.push({ icon, name: shortName(m.name), value: 'Skipped', tone: 'dim' })
     else if (open) rows.push({ icon, name: shortName(m.name), value: ctx.now > m.time + 90 ? `Was at ${fmtTime(m.time)}` : fmtTime(m.time), tone: 'dim' })
     else rows.push({ icon, name: shortName(m.name), value: 'Not logged', tone: 'dim' })
@@ -45,7 +45,7 @@ function rowsFor(ctx: Ctx, e: DayEval) {
   }
   for (const x of e.log.extras) {
     const c = catOf(x.cat)
-    rows.push({ icon: <Art name={c.icon} color={c.color} size={22} />, name: x.name ?? c.label, value: 'Extra', tone: 'warm' })
+    rows.push({ icon: <Art name={c.icon} color={c.color} size={22} />, name: foodName(x), value: 'Extra', tone: 'warm' })
   }
   for (const wk of e.log.walks) rows.push({ icon: <Art name="sneaker-move" color="#1AB18E" size={22} />, name: 'Walk', value: `${wk.min} min` })
   return rows
@@ -151,6 +151,8 @@ export function MealSheet({ ctx, dayKey, mealId, onClose, onAte, onUnmark, onEls
   if (!m) return null
   const l = e.log.meals[mealId]
   const line = l?.status === 'done' ? `Eaten at ${fmtTime(l.at % 1440)}`
+    : l?.status === 'swap' && l.pending?.stuck ? "Couldn't make that out. Tell us again."
+    : l?.status === 'swap' && l.pending ? 'Working out the calories'
     : l?.status === 'swap' ? `Had ${l.name ? l.name.toLowerCase() : catOf(l.cat ?? 'other').short} instead`
     : l?.status === 'skip' ? 'Skipped'
     : `Planned for ${fmtTime(m.time)}`
@@ -256,6 +258,9 @@ export function WalkSheet({ ctx, dayKey, onClose, onLog }: { ctx: Ctx; dayKey: s
 export interface FoodEntry extends FoodNote { cat: FoodCat; kcal: number; size?: Size }
 
 const MAX_TALK = 30   // seconds
+// The longest he ever watches the spinner when logging. After that it's saved and finished in the background.
+const WAIT_TEXT = 6000
+const WAIT_VOICE = 9000
 
 /** What eating this now would cost today, in the same words everywhere. */
 function askVerdict(ctx: Ctx, kcal: number): { cost: number; line: string } {
@@ -295,12 +300,12 @@ function recentFoods(ctx: Ctx, max = 4): FoodEntry[] {
 
 const about = (kcal: number) => `About ${(Math.round(kcal / 10) * 10).toLocaleString('en-IN')} calories`
 
-export function FoodSheet({ ctx, mode, title, onClose, onPick }: {
-  ctx: Ctx; mode: 'swap' | 'extra' | 'ask'; title?: string; onClose: () => void; onPick: (f: FoodEntry) => void
+export function FoodSheet({ ctx, mode, title, start, onClose, onPick }: {
+  ctx: Ctx; mode: 'swap' | 'extra' | 'ask'; title?: string; start?: string; onClose: () => void; onPick: (f: FoodEntry) => void
 }) {
   type Stage = 'write' | 'listen' | 'reading' | 'result' | 'size'
   const [stage, setStage] = useState<Stage>('write')
-  const [text, setText] = useState('')
+  const [text, setText] = useState(start ?? '')
   const [note, setNote] = useState('')
   const [picks, setPicks] = useState(false)          // the reader couldn't be reached: offer quick picks
   const [entry, setEntry] = useState<FoodEntry | null>(null)
@@ -308,8 +313,14 @@ export function FoodSheet({ ctx, mode, title, onClose, onPick }: {
   const [spoken, setSpoken] = useState(false)
   const [cat, setCat] = useState<FoodCat | null>(null)
   const [secs, setSecs] = useState(0)
+  const [retry, setRetry] = useState(false)          // the last check failed: one tap sends the same thing again
+  const [canPick, setCanPick] = useState(false)      // asking failed: the quick picks are on offer
+  const [slow, setSlow] = useState(false)
   const rec = useRef<Recording | null>(null)
   const box = useRef<HTMLTextAreaElement>(null)
+  const last = useRef<FoodInput | null>(null)
+  const alive = useRef(true)
+  useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   const heading = title ?? (mode === 'ask' ? 'Can I eat this?' : 'What did you have?')
   const recent = useMemo(() => recentFoods(ctx), [ctx])
   const hint = mode === 'ask' ? 'Say what and how much.' : 'Type it or say it, with how much.'
@@ -323,27 +334,62 @@ export function FoodSheet({ ctx, mode, title, onClose, onPick }: {
   }, [stage])
   useEffect(() => { if (stage === 'listen' && secs >= MAX_TALK) void stopTalking() })   // a long ramble stops by itself
 
-  async function check(input: { text: string } | { audio: { data: string; mimeType: string } }) {
-    setStage('reading'); setNote('')
-    try {
-      const r = await readFood(input)
-      if (r.notFood) {
-        if (r.heard) setText(r.heard)
-        setNote("That doesn't sound like food. Try again with what you had.")
-        setStage('write'); return
-      }
-      setRead(r)
-      setEntry({ cat: r.cat, kcal: r.kcal, name: r.name, text: r.heard ?? ('text' in input ? input.text : undefined), items: r.items.map(i => ({ name: i.name, kcal: i.kcal })) })
-      if (r.heard && !('text' in input)) setText(r.heard)
-      setStage('result')
-    } catch (e) {
-      const err = e instanceof ReadFoodError ? e : new ReadFoodError("Couldn't check that right now. Pick the closest one for now.")
-      setNote(err.message); setPicks(err.fallback); setStage('write')
+  /** Logging never dead-ends. His words are saved now and the calories follow by themselves (see useFoodQueue). */
+  async function saveForLater(input: FoodInput, running?: Promise<FoodRead>) {
+    const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+    const voice = 'audio' in input
+    if (voice) {
+      try { await saveVoice(id, input.audio) }
+      catch { if (alive.current) { setNote("Couldn't keep that recording. Try again, or type it."); setRetry(true); setStage('write') } return }
     }
+    if (!alive.current) return
+    if (running) handOff(id, running)
+    onPick({ cat: 'other', kcal: 0, ...(voice ? {} : { text: input.text }), pending: { id, since: Date.now(), ...(voice ? { voice: true } : {}) } })
+  }
+
+  async function check(input: FoodInput) {
+    last.current = input
+    setStage('reading'); setNote(''); setRetry(false); setSlow(false); setPicks(false); setCanPick(false)
+    const running = readFood(input)
+    const settled = running.then(r => ({ r }), (e: unknown) => ({ e }))
+    let out: { r: FoodRead } | { e: unknown }
+    if (mode === 'ask') {
+      // Asking needs the answer now, so this one waits, and says so when it's slow
+      const t = window.setTimeout(() => setSlow(true), 5000)
+      out = await settled
+      window.clearTimeout(t)
+    } else {
+      // Logging never keeps him watching a spinner: past a few seconds it's saved and finished in the background
+      const first = await Promise.race([settled, new Promise<null>(res => window.setTimeout(() => res(null), 'audio' in input ? WAIT_VOICE : WAIT_TEXT))])
+      if (!alive.current) return
+      if (!first) { await saveForLater(input, running); return }
+      out = first
+    }
+    if (!alive.current) return
+    setSlow(false)
+    if ('e' in out) {
+      const err = out.e instanceof ReadFoodError ? out.e : new ReadFoodError('failed')
+      if (err.kind === 'too-long') { setNote('That was a long one. Say it in a few words.'); setStage('write'); return }
+      if (mode !== 'ask') { await saveForLater(input); return }
+      // Trying again is the easy way out. The quick picks stay one tap away, and come up by themselves only when offline.
+      setNote(err.kind === 'offline' ? "You're offline. Pick the closest one for now." : "Couldn't check that just now.")
+      setRetry(err.kind !== 'offline'); setPicks(err.kind === 'offline'); setCanPick(true); setStage('write')
+      return
+    }
+    const r = out.r
+    if (r.notFood) {
+      if (r.heard) setText(r.heard)
+      setNote("That doesn't sound like food. Try again with what you had.")
+      setStage('write'); return
+    }
+    setRead(r)
+    setEntry({ cat: r.cat, kcal: r.kcal, name: r.name, text: r.heard ?? ('text' in input ? input.text : undefined), items: r.items.map(i => ({ name: i.name, kcal: i.kcal })) })
+    if (r.heard && !('text' in input)) setText(r.heard)
+    setStage('result')
   }
 
   async function startTalking() {
-    setNote('')
+    setNote(''); setRetry(false)
     try {
       rec.current = await startRecording()
       setSecs(0); setSpoken(true); setStage('listen')
@@ -356,8 +402,10 @@ export function FoodSheet({ ctx, mode, title, onClose, onPick }: {
     if (!r) return
     rec.current = null
     setStage('reading')
-    try { await check({ audio: await r.stop() }) }
-    catch { setNote("Couldn't hear that. Try again, or type it."); setStage('write') }
+    let audio: { data: string; mimeType: string }
+    try { audio = await r.stop() }
+    catch { setNote("Couldn't hear that. Try again, or type it."); setStage('write'); return }
+    await check({ audio })
   }
   function cancelTalking() { rec.current?.cancel(); rec.current = null; setStage('write') }
 
@@ -436,7 +484,7 @@ export function FoodSheet({ ctx, mode, title, onClose, onPick }: {
         ) : (
           <textarea ref={box} className="fs-text" rows={3} value={text} placeholder={example} autoFocus={!picks}
             disabled={busy} enterKeyHint="done" aria-label={heading}
-            onChange={e => { setText(e.target.value); if (note) setNote('') }}
+            onChange={e => { setText(e.target.value); if (note) setNote(''); setRetry(false) }}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (text.trim()) void check({ text: text.trim() }) } }} />
         )}
         {canRecord() && !busy && (
@@ -447,6 +495,7 @@ export function FoodSheet({ ctx, mode, title, onClose, onPick }: {
         )}
       </div>
       {note && <p className="fs-note">{note}</p>}
+      {slow && busy && <p className="fs-note fs-note--quiet">Taking a little longer than usual.</p>}
       {!note && !listening && !busy && !text && recent.length > 0 && (
         <div className="fs-recent">
           <span>Recent</span>
@@ -456,6 +505,20 @@ export function FoodSheet({ ctx, mode, title, onClose, onPick }: {
             </button>
           ))}
         </div>
+      )}
+      {listening ? (
+        <>
+          <SheetButton kind="main" onClick={() => void stopTalking()}>Done</SheetButton>
+          <SheetButton kind="quiet" onClick={cancelTalking}>Cancel</SheetButton>
+        </>
+      ) : (
+        <button className={`sheet-btn sheet-btn--main ${busy ? 'is-busy' : ''}`} disabled={busy || (!text.trim() && !(retry && last.current))}
+          onClick={() => void check(retry && last.current ? last.current : { text: text.trim() })}>
+          {busy ? 'Checking' : retry ? 'Try again' : 'Check it'}
+        </button>
+      )}
+      {canPick && !picks && !listening && !busy && (
+        <SheetButton kind="quiet" onClick={() => setPicks(true)}>Pick the closest instead</SheetButton>
       )}
       {picks && !listening && !busy && (
         <div className="cat-grid fs-picks">
@@ -467,17 +530,6 @@ export function FoodSheet({ ctx, mode, title, onClose, onPick }: {
             </button>
           ))}
         </div>
-      )}
-      {listening ? (
-        <>
-          <SheetButton kind="main" onClick={() => void stopTalking()}>Done</SheetButton>
-          <SheetButton kind="quiet" onClick={cancelTalking}>Cancel</SheetButton>
-        </>
-      ) : (
-        <button className={`sheet-btn sheet-btn--main ${busy ? 'is-busy' : ''}`} disabled={busy || !text.trim()}
-          onClick={() => void check({ text: text.trim() })}>
-          {busy ? 'Checking' : 'Check it'}
-        </button>
       )}
     </Sheet>
   )

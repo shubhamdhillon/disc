@@ -1,4 +1,4 @@
-import { GoogleGenAI, Type } from '@google/genai'
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai'
 
 /*
   Reads a diet or fitness plan from photos or a PDF. Pulls out each meal, the
@@ -9,7 +9,11 @@ import { GoogleGenAI, Type } from '@google/genai'
   Needs GEMINI_API_KEY set in Vercel → Settings → Environment Variables.
 */
 
-const MODELS = ['gemini-flash-lite-latest', 'gemini-flash-latest']
+/* Each try has its own time limit, and the second model is the backup for any failure. */
+const TRIES = [
+  { model: 'gemini-flash-lite-latest', level: ThinkingLevel.LOW, ms: 25000 },
+  { model: 'gemini-flash-latest', level: ThinkingLevel.LOW, ms: 28000 },
+]
 const MAX_BYTES = 4 * 1024 * 1024
 const MAX_FILES = 3
 const ALLOWED = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'application/pdf']
@@ -162,22 +166,34 @@ export async function POST(request: Request): Promise<Response> {
   const parts = [...files.map(f => ({ inlineData: { mimeType: f.mimeType!, data: f.data! } })), { text: PROMPT }]
 
   const ai = new GoogleGenAI({ apiKey: key })
-  for (const model of MODELS) {
+  const ask = (t: (typeof TRIES)[number], thinking: boolean) => ai.models.generateContent({
+    model: t.model,
+    contents: [{ role: 'user', parts }],
+    config: {
+      responseMimeType: 'application/json', responseSchema: schema, temperature: 0,
+      ...(thinking ? { thinkingConfig: { thinkingLevel: t.level } } : {}),
+      httpOptions: { timeout: t.ms, retryOptions: { attempts: 1 } },
+      abortSignal: AbortSignal.timeout(t.ms),
+    },
+  })
+  let busy = false
+  for (const t of TRIES) {
+    const began = Date.now()
     try {
-      const res = await ai.models.generateContent({
-        model,
-        contents: [{ role: 'user', parts }],
-        config: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0 },
-      })
-      const out = JSON.parse(res.text ?? '{}')
-      return json(clean(out))
+      let res
+      try { res = await ask(t, true) }
+      catch (e) {
+        if (!/thinking/i.test(String(e))) throw e
+        res = await ask(t, false)
+      }
+      const out = clean(JSON.parse(res.text ?? '{}'))
+      console.log(`[read-plan] ${t.model} ok ${Date.now() - began}ms`)
+      return json(out)
     } catch (e) {
       const msg = String(e)
-      if (msg.includes('429') || msg.toLowerCase().includes('quota')) return json({ error: 'busy' }, 429)
-      // Model not available on this key: try the next one
-      if (msg.includes('404') || msg.includes('not found') || msg.includes('not available')) continue
-      return json({ error: 'failed' }, 502)
+      console.error(`[read-plan] ${t.model} failed ${Date.now() - began}ms: ${msg.slice(0, 200)}`)
+      if (msg.includes('429') || msg.toLowerCase().includes('quota')) busy = true
     }
   }
-  return json({ error: 'failed' }, 502)
+  return json({ error: busy ? 'busy' : 'failed' }, busy ? 429 : 502)
 }
