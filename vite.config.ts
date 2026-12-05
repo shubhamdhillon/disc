@@ -13,7 +13,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false, // registered in src/lib/updates.ts, which also reloads on update
-      includeAssets: ['favicon-64.png', 'apple-touch-icon-v3.png'],
+      includeAssets: ['favicon-64.png', 'apple-touch-icon-v4.png'],
       manifest: {
         name: 'Dig In',
         short_name: 'Dig In',
